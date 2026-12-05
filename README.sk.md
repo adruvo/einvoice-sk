@@ -75,8 +75,6 @@ $postar->sent[0]; // XML
 // Laravel: $this->app->instance(Transport::class, $postar);
 ```
 
-Na odosielanie cez vlastného HTTP klienta podľa PSR-18, napríklad Guzzle alebo Symfony HttpClient, použite `new Psr18Transport($klient, $requestFactory, $streamFactory)`. V klientovi vypnite presmerovania, aby prístupové údaje nikdy neodišli na iný server.
-
 Pri dlhšom výpadku `new OutageGuard($transport, $spolocneUlozisko)` zlyhá rýchlo a nečaká pri každej požiadavke. Dajte ho klientovi `SapiClient` ako transport.
 
 ## Stav doručenia
