@@ -39,3 +39,11 @@ jobs:
         with: {php-version: '${{ matrix.php }}', coverage: none}
       - run: composer update --no-interaction
       - run: vendor/bin/phpunit --bootstrap vendor/autoload.php tests
+  conformance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with: {php-version: '8.4', coverage: none}
+      - run: composer update --no-interaction
+      - run: sh tests/conformance/run.sh

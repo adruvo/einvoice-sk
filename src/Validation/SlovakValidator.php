@@ -45,11 +45,11 @@ final class SlovakValidator implements Validator
             'Add a buyer reference or an order number. Peppol requires at least one of them.',
         );
         $this->check(
-            preg_match('/^[A-Z]{3}$/D', $i->currency) === 1,
+            CodeLists::has(CodeLists::CURRENCIES, $i->currency),
             'BR-CL-04',
             'currency',
-            'Mena musí byť trojpísmenový kód, napríklad EUR.',
-            'The currency must be a three-letter code such as EUR.',
+            'Neznáma mena. Použite trojpísmenový kód, napríklad EUR.',
+            'Unknown currency. Use a three-letter code such as EUR.',
         );
         $this->check(
             $i->vatInEur === null || $i->currency !== 'EUR',
@@ -67,10 +67,11 @@ final class SlovakValidator implements Validator
         );
         $this->check(
             !Decimal::of($i->totals()->payable)->isPositive() || $i->dueDate !== null || $this->filled($i->paymentTerms),
-            'BR-CO-25',
+            'EISK-05',
             'dueDate',
             'Doplňte dátum splatnosti alebo platobné podmienky.',
             'Add a due date or payment terms.',
+            Severity::Warning,
         );
         $this->check(
             $i->payment === null || !in_array($i->payment->code, ['30', '58'], true) || $this->filled($i->payment->iban),
@@ -78,6 +79,27 @@ final class SlovakValidator implements Validator
             'payment.iban',
             'Pri platbe prevodom chýba číslo účtu (IBAN).',
             'A credit transfer needs an account number (IBAN).',
+        );
+        $this->check(
+            $i->vatInEur === null || Decimal::of($i->vatInEur)->getSign() * Decimal::of($i->totals()->vatTotal)->getSign() >= 0,
+            'PEPPOL-EN16931-R055',
+            'vatInEur',
+            'DPH v eurách musí mať rovnaké znamienko ako DPH v mene faktúry.',
+            'VAT in EUR must have the same sign as VAT in the invoice currency.',
+        );
+        $this->check(
+            $i->payment === null || CodeLists::has(CodeLists::PAYMENT_MEANS, $i->payment->code),
+            'BR-CL-16',
+            'payment.code',
+            'Neznámy kód spôsobu platby. Prevod na účet je 30.',
+            'Unknown payment code. A credit transfer is 30.',
+        );
+        $this->check(
+            !in_array($i->payment?->code, ['49', '59'], true),
+            'PEPPOL-EN16931-R061',
+            'payment.code',
+            'Inkaso vyžaduje číslo mandátu, ktoré knižnica zatiaľ nepodporuje.',
+            'Direct debit needs a mandate reference, which this library does not support yet.',
         );
         if ($i->type === DocumentType::Corrected) {
             $this->check(
@@ -114,6 +136,27 @@ final class SlovakValidator implements Validator
             "$path.dic",
             "Chýba DIČ $sk. Bez neho sa faktúra nedá doručiť cez Peppol.",
             "The DIČ of the $path is missing. Peppol uses it as the delivery address.",
+        );
+        $this->check(
+            $party->endpointScheme() === null || CodeLists::has(CodeLists::ENDPOINT_SCHEMES, $party->endpointScheme()),
+            'BR-CL-25',
+            "$path.endpointScheme",
+            "Neznámy typ elektronickej adresy $sk. Pre slovenské DIČ je to 0245.",
+            "Unknown scheme of the $path endpoint. A Slovak DIČ uses 0245.",
+        );
+        $this->check(
+            $party->icoScheme === null || CodeLists::has(CodeLists::COMPANY_SCHEMES, $party->icoScheme),
+            'BR-CL-11',
+            "$path.icoScheme",
+            "Neznámy typ registračného čísla $sk. Pre slovenské IČO je to 0158.",
+            "Unknown scheme of the $path registration number. A Slovak IČO uses 0158.",
+        );
+        $this->check(
+            CodeLists::has(CodeLists::COUNTRIES, $party->address->country),
+            'BR-CL-14',
+            "$path.address.country",
+            "Neznámy kód krajiny $sk. Použite dve písmená, napríklad SK.",
+            "Unknown country code of the $path. Use two letters such as SK.",
         );
         $this->check(
             $party->dic === null || preg_match('/^\d{10}$/D', $party->dic) === 1,
@@ -194,7 +237,22 @@ final class SlovakValidator implements Validator
                 'Cena nesmie byť záporná. Pri vrátení použite záporné množstvo.',
                 'The price must not be negative. Use a negative quantity for returns.',
             );
-            $this->check($this->filled($line->unit), 'BR-23', "lines.$n.unit", 'Chýba merná jednotka.', 'The unit is missing.');
+            $this->check(
+                CodeLists::has(CodeLists::UNITS, $line->unit),
+                'BR-CL-23',
+                "lines.$n.unit",
+                'Neznáma merná jednotka. Kus je C62, hodina HUR, kilogram KGM.',
+                'Unknown unit. A piece is C62, an hour HUR, a kilogram KGM.',
+            );
+            foreach ($line->allowances as $m => $item) {
+                $this->check(
+                    $this->filled($item->reason),
+                    $item->charge ? 'BR-44' : 'BR-42',
+                    "lines.$n.allowances.$m.reason",
+                    'Doplňte dôvod zľavy alebo prirážky.',
+                    'Add a reason for the discount or surcharge.',
+                );
+            }
         }
         foreach ($i->allowances as $n => $item) {
             $this->check(
@@ -298,10 +356,16 @@ final class SlovakValidator implements Validator
         return trim($value ?? '') !== '';
     }
 
-    private function check(bool $ok, string $rule, string $path, string $sk, string $en): void
-    {
+    private function check(
+        bool $ok,
+        string $rule,
+        string $path,
+        string $sk,
+        string $en,
+        Severity $severity = Severity::Error,
+    ): void {
         if (!$ok) {
-            $this->found[] = new Violation($rule, $path, $sk, $en);
+            $this->found[] = new Violation($rule, $path, $sk, $en, $severity);
         }
     }
 }

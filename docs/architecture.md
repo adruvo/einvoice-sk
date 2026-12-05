@@ -17,8 +17,9 @@
 6. **Own rules, official identifiers.** `Validator` is an interface, so a complete Schematron validator can be plugged in.
 7. **Sending uses SAPI-SK,** the common interface of Slovak providers, not the API of one company.
 8. **Untrusted XML:** no DOCTYPE, no network, a size limit and strict number format.
+9. **Compared with the official rules.** `tests/conformance` runs the official Schematron on valid and broken invoices in CI.
+   A valid invoice must pass it, and every fatal error it finds must be found by this library too.
 
 ## Open
 
-- Compare the built-in rules with the official Schematron in CI.
 - Attachments, online validator, split repositories for the two integrations.
