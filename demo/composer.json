@@ -9,7 +9,7 @@
         "intragile/php-einvoicing": "~1.3.0"
     },
     "scripts": {
-        "post-install-cmd": "einvoice-rules var/rules",
-        "post-update-cmd": "einvoice-rules var/rules"
+        "post-install-cmd": "@php vendor/bin/einvoice-rules var/rules",
+        "post-update-cmd": "@php vendor/bin/einvoice-rules var/rules"
     }
 }
