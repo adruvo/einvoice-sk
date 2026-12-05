@@ -12,6 +12,8 @@ use Adruvo\EInvoice\Model\Invoice;
 use Adruvo\EInvoice\Model\Party;
 use Adruvo\EInvoice\Model\Vat;
 use Adruvo\EInvoice\Sapi\FakeProvider;
+use Adruvo\EInvoice\Sapi\MemoryTokenStore;
+use Adruvo\EInvoice\Sapi\OutageGuard;
 use Adruvo\EInvoice\Sapi\SapiClient;
 use Adruvo\EInvoice\Sapi\SapiException;
 use Adruvo\EInvoice\Sapi\Transport;
@@ -117,6 +119,21 @@ final class SapiClientTest extends TestCase implements Transport
         $this->responses = [[503, 'Service unavailable']];
         $this->expectExceptionMessage('HTTP 503');
         $client->send($this->invoice());
+    }
+
+    public function testLongOutageIsNotWaitedFor(): void
+    {
+        $this->responses = [[503, ''], [200, '{}'], [503, ''], [503, '']];
+        $guard = new OutageGuard($this, new MemoryTokenStore(), failures: 2);
+        $statuses = [];
+        for ($i = 0; $i < 4; $i++) {
+            $statuses[] = $guard->request('GET', 'https://ap.example/a', [], null)[0];
+        }
+        self::assertSame([503, 200, 503, 503], $statuses);
+        $this->responses = [[200, '{}']];
+        self::assertSame(200, $guard->request('GET', 'https://other.example/a', [], null)[0]);
+        $this->expectExceptionMessage('The provider is not available');
+        $guard->request('GET', 'https://ap.example/a', [], null);
     }
 
     public function testInboxLoadsAllPages(): void

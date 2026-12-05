@@ -11,6 +11,8 @@ use Adruvo\EInvoice\Delivery\DeliveryState;
 use Adruvo\EInvoice\Delivery\EfakturaStatus;
 use Adruvo\EInvoice\Delivery\EfakturujStatus;
 use Adruvo\EInvoice\Delivery\EpostakStatus;
+use Adruvo\EInvoice\Delivery\InvoiceResponse;
+use Adruvo\EInvoice\Delivery\InvoiceStatus;
 use Adruvo\EInvoice\Delivery\Webhook;
 use Adruvo\EInvoice\Model\Address;
 use Adruvo\EInvoice\Model\Party;
@@ -131,6 +133,20 @@ final class DeliveryTest extends TestCase implements Transport
         self::assertSame('queue_unavailable', $check->check('doc')->error);
         self::assertSame(DeliveryState::Pending, $check->check('doc')->state);
         self::assertSame('https://api.efakturuj.sk/sapi/document/status/doc', $this->urls[1]);
+    }
+
+    public function testInvoiceResponse(): void
+    {
+        $sapi = new SapiClient('https://dev.epostak.sk/sapi/v1', 'id', 'secret', $this);
+        $epostak = new EpostakStatus($sapi, 'https://dev.epostak.sk/api/v1', null, $this);
+        $this->responses = [
+            '{"access_token":"t","expires_in":900}',
+            '{"dispatchStatus":"sent"}',
+            '{"responses":[{"responseCode":"RE","note":"Zlá cena","createdAt":"2027-01-20T10:00:00Z"},{"responseCode":"??"}]}',
+        ];
+        $epostak->respond('doc', InvoiceStatus::Rejected, 'Zlá cena');
+        self::assertSame(['status' => 'RE', 'note' => 'Zlá cena'], json_decode((string) $this->body, true));
+        self::assertEquals([new InvoiceResponse(InvoiceStatus::Rejected, 'Zlá cena', '2027-01-20T10:00:00Z')], $epostak->responses('doc'));
     }
 
     public function testRegisterWebhook(): void

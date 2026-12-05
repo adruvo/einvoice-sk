@@ -74,6 +74,8 @@ $provider->sent[0]; // XML
 
 When there is no response, or the provider marks an error as retryable, the client repeats the request with the same idempotency key. Sending the same invoice again within 24 hours is safe too: you get the original identifier and it is not delivered twice.
 
+During a longer outage `new OutageGuard($transport, $sharedStore)` fails quickly instead of waiting for every request. Pass it to `SapiClient` as the transport.
+
 ## Delivery status
 
 SAPI-SK only confirms that the provider took the document. The delivery status comes from the interface of each provider:
@@ -88,6 +90,8 @@ $check->check($id)->state; // Pending, Delivered or Failed
 ```
 
 For another provider implement `StatusCheck`.
+
+At ePošťák the customer can also answer: `$check->respond($id, InvoiceStatus::Rejected, 'Wrong price')`. The supplier reads it with `$check->responses($id)`.
 
 eFaktúra.sk and ePošťák can also call you: `$check->registerWebhook($url, $events)` returns the secret and `Webhook::isValid($body, $signature, $timestamp, $secret)` checks that the call is really theirs.
 

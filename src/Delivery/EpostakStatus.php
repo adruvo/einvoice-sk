@@ -41,6 +41,37 @@ final class EpostakStatus implements StatusCheck
     }
 
     /**
+     * Tells the supplier what you did with a received invoice. It fails when the supplier cannot receive responses.
+     *
+     * @param string|null $note the reason, when you do not accept the invoice
+     */
+    public function respond(string $documentId, InvoiceStatus $status, ?string $note = null): void
+    {
+        $this->call('POST', '/documents/' . rawurlencode($documentId) . '/respond', JsonReader::filled([
+            'status' => $status->value,
+            'note' => $note,
+        ]));
+    }
+
+    /** @return list<InvoiceResponse> what the customer said about an invoice you sent */
+    public function responses(string $documentId): array
+    {
+        $result = [];
+        foreach (JsonReader::rows($this->call('GET', '/documents/' . rawurlencode($documentId) . '/responses'), 'responses') as $row) {
+            $status = is_string($row['responseCode'] ?? null) ? InvoiceStatus::tryFrom($row['responseCode']) : null;
+            if ($status !== null) {
+                $result[] = new InvoiceResponse(
+                    $status,
+                    is_string($row['note'] ?? null) ? $row['note'] : null,
+                    is_string($row['createdAt'] ?? null) ? $row['createdAt'] : '',
+                );
+            }
+        }
+
+        return $result;
+    }
+
+    /**
      * Asks the provider to call your address and returns the secret for {@see Webhook}. It is shown only once.
      *
      * @param list<string> $events for example document.delivered

@@ -75,6 +75,8 @@ $postar->sent[0]; // XML
 // Laravel: $this->app->instance(Transport::class, $postar);
 ```
 
+Pri dlhšom výpadku `new OutageGuard($transport, $spolocneUlozisko)` zlyhá rýchlo a nečaká pri každej požiadavke. Dajte ho klientovi `SapiClient` ako transport.
+
 ## Stav doručenia
 
 SAPI-SK potvrdí len to, že poštár dokument prevzal. Či dorazil, povie jeho vlastné rozhranie:
@@ -87,6 +89,8 @@ $stav = new EpostakStatus($sapi, 'https://dev.epostak.sk/api/v1');  // ePošťá
 $stav = new EfakturujStatus($sapi, '0245:2020000004');              // eFakturuj
 $stav->check($id)->state; // Pending, Delivered alebo Failed
 ```
+
+Pri ePošťákovi môže odberateľ na faktúru aj odpovedať: `$stav->respond($id, InvoiceStatus::Rejected, 'Zlá cena')`. Dodávateľ si to prečíta cez `$stav->responses($id)`.
 
 Pre iného poštára implementujte `StatusCheck`. eFaktúra.sk a ePošťák vám vedia aj zavolať: `$stav->registerWebhook($url, $udalosti)` vráti tajný kľúč a pravosť volania overí `Webhook::isValid($body, $signature, $timestamp, $secret)`.
 
