@@ -53,7 +53,7 @@ Odosielanie a nastavenie Laravelu a Symfony nájdete v [anglickom README](README
 
 ## Obmedzenia
 
-- Vstavaná kontrola pokrýva najčastejšie pravidlá Peppolu, EN 16931 a SR. **Nie je to úplná oficiálna validácia**, na tú použite `OfficialValidator`.
+- Vstavaná kontrola funguje hneď po inštalácii a chyby vysvetlí zrozumiteľne. Pokrýva najčastejšie pravidlá. Na všetky oficiálne pravidlá pridajte voliteľný `OfficialValidator`, ktorý spustí obe kontroly.
 - SAPI-SK klient vychádza zo zverejnenej špecifikácie. Odosielanie aj príjem boli vyskúšané v sandboxe eFaktúra.sk a odosielanie v sandboxe ePošťáka, nie v ostrej prevádzke.
 - Toto nie je daňové poradenstvo.
 

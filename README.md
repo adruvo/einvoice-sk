@@ -108,7 +108,7 @@ Both add the command `einvoice:validate invoice.xml` and let you inject `SapiCli
 
 ## Limits
 
-- The built-in check covers the most common Peppol, EN 16931 and Slovak rules. **It is not the complete official validation**, use `OfficialValidator` for that.
+- The built-in check runs everywhere without setup and explains errors in plain Slovak or English. It covers the most common rules. For all official rules add the optional `OfficialValidator`, which runs both.
 - The SAPI-SK client follows the published specification. Sending and receiving were tested in the sandbox of eFaktúra.sk and sending in the sandbox of ePošťák, not in production.
 - This is not tax advice.
 
