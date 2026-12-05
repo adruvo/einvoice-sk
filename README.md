@@ -74,6 +74,8 @@ $provider->sent[0]; // XML
 
 When there is no response, or the provider marks an error as retryable, the client repeats the request with the same idempotency key. Sending the same invoice again within 24 hours is safe too: you get the original identifier and it is not delivered twice.
 
+To send through your own PSR-18 HTTP client, such as Guzzle or Symfony HttpClient, use `new Psr18Transport($client, $requestFactory, $streamFactory)`. Turn off redirects in the client, so that credentials never go to another host.
+
 During a longer outage `new OutageGuard($transport, $sharedStore)` fails quickly instead of waiting for every request. Pass it to `SapiClient` as the transport.
 
 ## Delivery status

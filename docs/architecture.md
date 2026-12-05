@@ -16,6 +16,7 @@
 5. **Import loses nothing silently.** The reader writes the invoice again and reports every difference from the source.
 6. **Own rules, official identifiers.** `Validator` is an interface, so a complete Schematron validator can be plugged in.
 7. **Sending uses SAPI-SK,** the common interface of Slovak providers, not the API of one company.
+   HTTP goes through the small `Transport` interface: the default needs no dependencies, `Psr18Transport` plugs in any PSR-18 client.
 8. **Untrusted XML:** no DOCTYPE, no network, a size limit and strict number format.
 9. **Compared with the official rules.** `tests/conformance` runs the official Schematron on valid and broken invoices in CI.
    A valid invoice must pass it, and every fatal error it finds must be found by this library too.
