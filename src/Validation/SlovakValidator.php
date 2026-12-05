@@ -182,12 +182,20 @@ final class SlovakValidator implements Validator
                 "The VAT number of the $path must start with a country code such as SK.",
             );
             $this->check(
-                !str_starts_with($vat, 'SK')
-                    || (preg_match('/^SK\d{10}$/D', $vat) === 1 && (int) substr($vat, 2) % 11 === 0),
+                !str_starts_with($vat, 'SK') || preg_match('/^SK\d{10}$/D', $vat) === 1,
                 'EISK-04',
                 "$path.icDph",
-                "Slovenské IČ DPH $sk nie je platné, skontrolujte preklep.",
-                "The Slovak VAT number of the $path is not valid, check for a typo.",
+                "Slovenské IČ DPH $sk musí byť SK a 10 číslic.",
+                "The Slovak VAT number of the $path must be SK and 10 digits.",
+            );
+            // Documented in the "UID-Konstruktionsregeln" of the Austrian Ministry of Finance. Peppol does not check it.
+            $this->check(
+                preg_match('/^SK\d{10}$/D', $vat) !== 1 || (int) substr($vat, 2) % 11 === 0,
+                'EISK-06',
+                "$path.icDph",
+                "Slovenské IČ DPH $sk nemá správny kontrolný súčet, skontrolujte preklep.",
+                "The Slovak VAT number of the $path has a wrong checksum, check for a typo.",
+                Severity::Warning,
             );
         }
         $this->check(
@@ -253,6 +261,15 @@ final class SlovakValidator implements Validator
                     'Add a reason for the discount or surcharge.',
                 );
             }
+        }
+        foreach ($i->attachments as $n => $file) {
+            $this->check(
+                $file->isAllowed() && $this->filled($file->filename) && $this->filled($file->data),
+                'BR-CL-24',
+                "attachments.$n",
+                'Príloha musí byť neprázdny súbor pdf, png, jpg, csv, xlsx alebo ods.',
+                'An attachment must be a non-empty pdf, png, jpg, csv, xlsx or ods file.',
+            );
         }
         foreach ($i->allowances as $n => $item) {
             $this->check(

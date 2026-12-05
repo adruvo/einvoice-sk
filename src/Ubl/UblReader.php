@@ -8,6 +8,7 @@ use Adruvo\EInvoice\Decimal;
 use Adruvo\EInvoice\Exception\InvalidXml;
 use Adruvo\EInvoice\Model\Address;
 use Adruvo\EInvoice\Model\AllowanceCharge;
+use Adruvo\EInvoice\Model\Attachment;
 use Adruvo\EInvoice\Model\DocumentType;
 use Adruvo\EInvoice\Model\Invoice;
 use Adruvo\EInvoice\Model\Line;
@@ -18,7 +19,7 @@ use Adruvo\EInvoice\Model\VatCategory;
 
 final class UblReader
 {
-    public function __construct(private readonly int $maxBytes = 20_000_000) {}
+    public function __construct(private readonly int $maxBytes = 150_000_000) {}
 
     public function read(string $xml): ImportedInvoice
     {
@@ -40,8 +41,9 @@ final class UblReader
         }
         $previous = libxml_use_internal_errors(true);
         try {
+            $this->rejectDoctype($xml);
             $dom = new \DOMDocument();
-            if ($xml === '' || !$dom->loadXML($xml, LIBXML_NONET)) {
+            if ($xml === '' || !$dom->loadXML($xml, LIBXML_NONET | LIBXML_PARSEHUGE)) {
                 $error = libxml_get_last_error();
                 throw new InvalidXml('Not well-formed XML: ' . ($error === false ? 'empty document' : trim($error->message)));
             }
@@ -49,10 +51,10 @@ final class UblReader
             libxml_clear_errors();
             libxml_use_internal_errors($previous);
         }
-        if ($dom->doctype !== null) {
-            throw new InvalidXml('DOCTYPE is not allowed.');
-        }
         $root = $dom->documentElement;
+        if ($root?->namespaceURI === Ns::SBDH) {
+            $root = $root->lastElementChild; // The envelope of the Peppol network: a header, then the document.
+        }
         if ($root === null || !in_array([$root->namespaceURI, $root->localName], [
             [Ns::INVOICE, 'Invoice'],
             [Ns::CREDIT_NOTE, 'CreditNote'],
@@ -61,6 +63,21 @@ final class UblReader
         }
 
         return $root;
+    }
+
+    /** Must run before the whole document is parsed, because that happens without the size limits of libxml. */
+    private function rejectDoctype(string $xml): void
+    {
+        $reader = $xml === '' ? false : \XMLReader::XML($xml, null, LIBXML_NONET);
+        if (!$reader instanceof \XMLReader) {
+            return;
+        }
+        while ($reader->read() && $reader->nodeType !== \XMLReader::ELEMENT) {
+            if ($reader->nodeType === \XMLReader::DOC_TYPE) {
+                throw new InvalidXml('DOCTYPE is not allowed.');
+            }
+        }
+        $reader->close();
     }
 
     private function invoice(\DOMElement $root): Invoice
@@ -123,6 +140,7 @@ final class UblReader
             prepaid: $this->get($root, 'LegalMonetaryTotal/PrepaidAmount') ?? 0,
             rounding: $this->get($root, 'LegalMonetaryTotal/PayableRoundingAmount') ?? 0,
             vatInEur: $vatInEur,
+            attachments: $this->attachments($root),
         );
     }
 
@@ -201,6 +219,26 @@ final class UblReader
                 $vat === null ? null : $this->vat($vat, $reasons),
             );
         }, $this->all($parent, 'AllowanceCharge'));
+    }
+
+    /** @return list<Attachment> */
+    private function attachments(\DOMElement $root): array
+    {
+        $result = [];
+        foreach ($this->all($root, 'AdditionalDocumentReference') as $node) {
+            $file = $this->all($node, 'Attachment/EmbeddedDocumentBinaryObject')[0] ?? null;
+            if ($file !== null) {
+                $result[] = new Attachment(
+                    $file->getAttribute('filename'),
+                    (string) preg_replace('/\s+/', '', $file->textContent),
+                    $file->getAttribute('mimeCode'),
+                    $this->get($node, 'DocumentDescription'),
+                    $this->must($node, 'ID'),
+                );
+            }
+        }
+
+        return $result;
     }
 
     /** @param array<string, string|null> $reasons */
@@ -282,6 +320,9 @@ final class UblReader
         }
         if (!$hasChildren) {
             $text = trim($node->textContent);
+            if ($node->localName === 'EmbeddedDocumentBinaryObject') {
+                $text = (string) preg_replace('/\s+/', '', $text);
+            }
             $numeric = preg_match('/(Amount|Quantity|Percent)\[\d+\]$/', $path) === 1;
             try {
                 $result[$path] = $numeric ? Decimal::plain($text) : $text;

@@ -15,6 +15,7 @@
     "require": {
         "php": "^8.2",
         "ext-dom": "*",
+        "ext-xmlreader": "*",
         "ext-libxml": "*",
         "brick/math": "^0.12 || ^0.13 || ^0.14 || ^0.15 || ^0.16 || ^0.17 || ^0.18 || ^0.19 || ^0.20 || ^1.0"
     },
@@ -23,6 +24,9 @@
         "phpstan/phpstan": "^2.0",
         "phpstan/phpstan-strict-rules": "^2.0",
         "phpunit/phpunit": "^10.5 || ^11.0 || ^12.0"
+    },
+    "suggest": {
+        "intragile/php-einvoicing": "Complete official Peppol validation in pure PHP (PHP 8.3+)"
     },
     "autoload": {
         "psr-4": {

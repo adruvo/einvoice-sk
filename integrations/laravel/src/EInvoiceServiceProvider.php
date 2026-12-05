@@ -25,6 +25,7 @@ final class EInvoiceServiceProvider extends ServiceProvider
             (string) config('einvoice.sapi.client_secret'),
             $app->make(Transport::class),
             $app->make(Validator::class),
+            $app->make(CacheTokenStore::class),
         ));
     }
 

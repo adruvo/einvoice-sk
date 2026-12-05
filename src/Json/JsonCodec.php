@@ -6,13 +6,14 @@ namespace Adruvo\EInvoice\Json;
 
 use Adruvo\EInvoice\Exception\InvalidJson;
 use Adruvo\EInvoice\Model\AllowanceCharge;
+use Adruvo\EInvoice\Model\Attachment;
 use Adruvo\EInvoice\Model\Invoice;
 use Adruvo\EInvoice\Model\Line;
 
 /** JSON keys are the constructor parameters of the model classes. Amounts are strings. */
 final class JsonCodec
 {
-    private const LISTS = ['lines' => Line::class, 'allowances' => AllowanceCharge::class];
+    private const LISTS = ['lines' => Line::class, 'allowances' => AllowanceCharge::class, 'attachments' => Attachment::class];
 
     public function encode(Invoice $invoice): string
     {

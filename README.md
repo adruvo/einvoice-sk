@@ -8,7 +8,7 @@ Slovak e-invoices (eFaktúra 2027) in PHP. Create, check, import and send Peppol
 composer require adruvo/einvoice-sk
 ```
 
-> **Status: 0.1.** The API may change before 1.0.
+> **Status: 0.2.** The API may change before 1.0.
 
 ```php
 use Adruvo\EInvoice\EInvoice;
@@ -38,9 +38,12 @@ $xml = $invoice->toXml();
 - **XML import.** `EInvoice::fromXml($xml)->differences` lists everything the library does not keep and every total that does not match.
 - **JSON.** `toJson()` and `EInvoice::fromJson()`.
 - **Sending and receiving** through any provider (digitálny poštár) that supports [SAPI-SK](https://www.sapi-sk.sk).
+- **Attachments.** `->attach(Attachment::fromFile('report.pdf'))`.
+- **Recipient check.** `(new ParticipantLookup())->canReceive($customer)` asks the Peppol network, no account needed.
+- **Slovak units.** `ks`, `hod` or `m2` become the official codes.
 - **Laravel and Symfony** packages.
 
-Requires PHP 8.2+ with ext-dom. The only dependency is `brick/math`.
+Requires PHP 8.2+ with ext-dom and ext-xmlreader. The only dependency is `brick/math`.
 
 ## Sending
 
@@ -54,6 +57,25 @@ foreach ($sapi->inbox('0245:2020000004') as $document) {
     $sapi->acknowledge('0245:2020000004', $document->id);
 }
 ```
+
+When there is no response, or the provider marks an error as retryable, the client repeats the request with the same idempotency key.
+
+## Official validation without Java
+
+`OfficialValidator` runs the official Peppol rules in pure PHP (8.3+):
+
+```sh
+composer require intragile/php-einvoicing
+vendor/bin/einvoicing-rules install peppol --dir=var/peppol-rules
+```
+
+```php
+$validator = new OfficialValidator('var/peppol-rules');
+$validator->validate($invoice->build());
+$validator->validateXml($xml); // any UBL invoice
+```
+
+The installer currently provides Peppol release 3.0.22. Release 3.1.0, which adds the Slovak rules and is mandatory from 22 February 2027, is not available there yet. The built-in check covers the Slovak rules.
 
 ## Laravel and Symfony
 
@@ -72,9 +94,8 @@ Both add the command `einvoice:validate invoice.xml` and let you inject `SapiCli
 
 ## Limits
 
-- The built-in check covers the most common Peppol, EN 16931 and Slovak rules. **It is not the complete official validation.**
-- The SAPI-SK client follows the published specification. Sending was tested in the public sandbox of ePošťák, not in production.
-- Attachments are not supported yet.
+- The built-in check covers the most common Peppol, EN 16931 and Slovak rules. **It is not the complete official validation**, use `OfficialValidator` for that.
+- The SAPI-SK client follows the published specification. Sending and receiving were tested in the sandbox of eFaktúra.sk and sending in the sandbox of ePošťák, not in production.
 - This is not tax advice.
 
 Design decisions: [docs/architecture.md](docs/architecture.md). Licence: MIT.

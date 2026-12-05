@@ -20,6 +20,16 @@
 9. **Compared with the official rules.** `tests/conformance` runs the official Schematron on valid and broken invoices in CI.
    A valid invoice must pass it, and every fatal error it finds must be found by this library too.
 
+## Sources of the rules
+
+| Part | Source |
+|---|---|
+| Recipient lookup | Peppol SML 1.3.0, SMP 1.4.0, Policy for use of identifiers 4.4.0 |
+| DNS zones of the lookup | [phoss SMP, SML change 2026](https://github.com/phax/phoss-smp/discussions/445), verified by live queries |
+| Retries and idempotency | [SAPI-SK 1.0](https://www.sapi-sk.sk/openapi.json) |
+| Attachment types, unit codes | Peppol BIS Billing 3.0 code lists MimeCode and UNECERec20 |
+| Checksum of the Slovak VAT number (warning only) | UID-Konstruktionsregeln, Austrian Ministry of Finance, November 2020 |
+
 ## Open
 
-- Attachments, online validator, split repositories for the two integrations.
+- Online validator, delivery status, Peppol 3.1.0 in `OfficialValidator`, split repositories for the two integrations.

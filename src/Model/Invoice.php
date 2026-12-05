@@ -16,6 +16,7 @@ final class Invoice
     /**
      * @param list<Line>            $lines
      * @param list<AllowanceCharge> $allowances
+     * @param list<Attachment>      $attachments
      * @param list<string>          $precedingInvoices numbers of the corrected invoices
      * @param int|float|string|null $vatInEur          total VAT in EUR when the currency is not EUR
      */
@@ -41,6 +42,7 @@ final class Invoice
         int|float|string $prepaid = 0,
         int|float|string $rounding = 0,
         int|float|string|null $vatInEur = null,
+        public readonly array $attachments = [],
     ) {
         $this->prepaid = Decimal::plain($prepaid);
         $this->rounding = Decimal::plain($rounding);

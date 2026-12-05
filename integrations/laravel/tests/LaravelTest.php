@@ -17,6 +17,7 @@ final class LaravelTest extends TestCase
 
     public function testClientIsConfigured(): void
     {
+        config(['app.key' => 'base64:' . base64_encode(str_repeat('a', 32))]);
         config(['einvoice.sapi' => ['url' => 'https://ap.example/sapi', 'client_id' => 'a', 'client_secret' => 'b']]);
         self::assertSame(app(SapiClient::class), app(SapiClient::class));
     }

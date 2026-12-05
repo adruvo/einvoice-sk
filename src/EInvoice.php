@@ -7,11 +7,13 @@ namespace Adruvo\EInvoice;
 use Adruvo\EInvoice\Exception\InvalidInvoice;
 use Adruvo\EInvoice\Json\JsonCodec;
 use Adruvo\EInvoice\Model\AllowanceCharge;
+use Adruvo\EInvoice\Model\Attachment;
 use Adruvo\EInvoice\Model\DocumentType;
 use Adruvo\EInvoice\Model\Invoice;
 use Adruvo\EInvoice\Model\Line;
 use Adruvo\EInvoice\Model\Party;
 use Adruvo\EInvoice\Model\Payment;
+use Adruvo\EInvoice\Model\Units;
 use Adruvo\EInvoice\Model\Vat;
 use Adruvo\EInvoice\Ubl\ImportedInvoice;
 use Adruvo\EInvoice\Ubl\UblReader;
@@ -151,7 +153,7 @@ final class EInvoice
 
     /**
      * @param int|float|string      $price      net unit price
-     * @param string                $unit       UN/ECE code: C62 piece, HUR hour, KGM kilogram
+     * @param string                $unit       Slovak name (ks, hod, kg) or UN/ECE code (C62, HUR, KGM)
      * @param list<AllowanceCharge> $allowances
      */
     public function addItem(
@@ -163,7 +165,7 @@ final class EInvoice
         ?string $description = null,
         array $allowances = [],
     ): self {
-        $this->items[] = [$name, $quantity, $price, $vat, $unit, $description, $allowances];
+        $this->items[] = [$name, $quantity, $price, $vat, Units::code($unit), $description, $allowances];
 
         return $this;
     }
@@ -174,6 +176,14 @@ final class EInvoice
         $current = $this->data['allowances'] ?? [];
 
         return $this->set('allowances', [...$current, $allowance]);
+    }
+
+    public function attach(Attachment $file): self
+    {
+        /** @var list<Attachment> $current */
+        $current = $this->data['attachments'] ?? [];
+
+        return $this->set('attachments', [...$current, $file]);
     }
 
     /** @throws InvalidInvoice when a part without which no invoice can exist is missing */

@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Adruvo\EInvoice\Bundle;
 
+use Adruvo\EInvoice\Peppol\ParticipantLookup;
 use Adruvo\EInvoice\Sapi\SapiClient;
 use Adruvo\EInvoice\Sapi\StreamTransport;
+use Adruvo\EInvoice\Sapi\TokenStore;
 use Adruvo\EInvoice\Sapi\Transport;
 use Adruvo\EInvoice\Validation\SlovakValidator;
 use Adruvo\EInvoice\Validation\Validator;
@@ -40,13 +42,17 @@ final class AdruvoEInvoiceBundle extends AbstractBundle
         $services->set(Transport::class, StreamTransport::class);
         $services->set(ValidateCommand::class)->args([service(Validator::class)])->tag('console.command');
 
+        $services->set(ParticipantLookup::class)->args([service(Transport::class)]);
+
         if (isset($config['sapi'])) {
+            $services->set(TokenStore::class, CacheTokenStore::class)->args([service('cache.app')]);
             $services->set(SapiClient::class)->args([
                 $config['sapi']['url'],
                 $config['sapi']['client_id'],
                 $config['sapi']['client_secret'],
                 service(Transport::class),
                 service(Validator::class),
+                service(TokenStore::class),
             ]);
         }
     }

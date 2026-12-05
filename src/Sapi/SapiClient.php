@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Adruvo\EInvoice\Sapi;
 
 use Adruvo\EInvoice\Exception\InvalidInvoice;
-use Adruvo\EInvoice\Model\DocumentType;
 use Adruvo\EInvoice\Model\Invoice;
 use Adruvo\EInvoice\Ubl\Ns;
 use Adruvo\EInvoice\Ubl\UblWriter;
@@ -18,11 +17,14 @@ use Adruvo\EInvoice\Validation\Validator;
  */
 final class SapiClient
 {
-    private ?string $token = null;
-    private int $expires = 0;
     private readonly string $baseUrl;
 
-    /** @param string $baseUrl SAPI root of the provider, the part before /document/send */
+    /**
+     * @param string $baseUrl SAPI root of the provider, the part before /document/send
+     * @param int    $retries repeated attempts when there was no response or the provider marked the error as
+     *                        retryable; a repeated document keeps its idempotency key
+     * @param int    $delayMs wait before the first retry, doubled each time
+     */
     public function __construct(
         string $baseUrl,
         private readonly string $clientId,
@@ -30,6 +32,9 @@ final class SapiClient
         private readonly string $clientSecret,
         private readonly Transport $transport = new StreamTransport(),
         private readonly Validator $validator = new SlovakValidator(),
+        private readonly TokenStore $tokens = new MemoryTokenStore(),
+        private readonly int $retries = 2,
+        private readonly int $delayMs = 500,
     ) {
         if (preg_match('~^(https://|http://(localhost|127\.0\.0\.1)([:/]|$))~', $baseUrl) !== 1) {
             throw new \InvalidArgumentException('The SAPI address must use https.');
@@ -40,8 +45,8 @@ final class SapiClient
     /**
      * Sends the invoice and returns the document identifier of the provider.
      *
-     * The idempotency key is derived from the content, so sending the same invoice again cannot deliver it
-     * twice. The provider may answer such a repeated call with status 409.
+     * The idempotency key is derived from the content. Providers keep keys for 24 hours: until then a repeated
+     * call for the same invoice does not deliver it again, but may end with status 409.
      *
      * @throws InvalidInvoice
      * @throws SapiException
@@ -54,12 +59,11 @@ final class SapiClient
         }
         $xml = (new UblWriter())->write($invoice);
         $sender = (string) $invoice->supplier->participantId();
-        $root = $invoice->type === DocumentType::CreditNote ? [Ns::CREDIT_NOTE, 'CreditNote'] : [Ns::INVOICE, 'Invoice'];
 
         $response = $this->call('POST', '/document/send', $sender, [
             'metadata' => [
                 'documentId' => $invoice->number,
-                'documentTypeId' => $root[0] . '::' . $root[1] . '##' . Ns::CUSTOMIZATION . '::2.1',
+                'documentTypeId' => Ns::documentTypeId($invoice->type),
                 'processId' => Ns::PROFILE,
                 'senderParticipantId' => $sender,
                 'receiverParticipantId' => (string) $invoice->customer->participantId(),
@@ -96,7 +100,8 @@ final class SapiClient
                 if (is_array($document)) {
                     yield new ReceivedDocument(
                         $this->string($document, 'documentId'),
-                        $this->string($document, 'senderParticipantId'),
+                        // Some providers add the Peppol scheme in front of the address.
+                        str_replace('iso6523-actorid-upis::', '', $this->string($document, 'senderParticipantId')),
                         $this->string($document, 'documentTypeId'),
                         $this->string($document, 'creationDateTime'),
                     );
@@ -130,13 +135,14 @@ final class SapiClient
     private function call(string $method, string $path, string $participant, ?array $body = null, array $headers = []): array
     {
         $headers['X-Peppol-Participant-Id'] = $participant;
+        $token = $this->token();
         try {
-            return $this->request($method, $path, $body, $headers + ['Authorization' => 'Bearer ' . $this->token()]);
+            return $this->request($method, $path, $body, $headers + ['Authorization' => 'Bearer ' . $token]);
         } catch (SapiException $e) {
-            if ($e->status !== 401 || $this->token === null) {
+            if ($e->status !== 401) {
                 throw $e;
             }
-            $this->token = null; // Revoked early: sign in again, once.
+            $this->tokens->forget($this->tokenKey()); // Revoked early: sign in again, once.
 
             return $this->request($method, $path, $body, $headers + ['Authorization' => 'Bearer ' . $this->token()]);
         }
@@ -144,19 +150,26 @@ final class SapiClient
 
     private function token(): string
     {
-        if ($this->token === null || time() >= $this->expires) {
-            $this->token = null;
+        $token = $this->tokens->get($this->tokenKey());
+        if ($token === null) {
             $response = $this->request('POST', '/auth/token', [
                 'client_id' => $this->clientId,
                 'client_secret' => $this->clientSecret,
                 'grant_type' => 'client_credentials',
             ], []);
-            $this->token = $this->string($response, 'access_token');
+            $token = $this->string($response, 'access_token');
             $seconds = $response['expires_in'] ?? 0;
-            $this->expires = time() + (is_int($seconds) ? $seconds : 0) - 60;
+            if (is_int($seconds) && $seconds > 60) {
+                $this->tokens->set($this->tokenKey(), $token, $seconds - 60);
+            }
         }
 
-        return $this->token;
+        return $token;
+    }
+
+    private function tokenKey(): string
+    {
+        return 'einvoice_sapi_' . hash('sha256', $this->baseUrl . '|' . $this->clientId . '|' . $this->clientSecret);
     }
 
     /**
@@ -166,6 +179,26 @@ final class SapiClient
      * @return array<mixed>
      */
     private function request(string $method, string $path, ?array $body, array $headers): array
+    {
+        for ($attempt = 0; ; $attempt++) {
+            try {
+                return $this->attempt($method, $path, $body, $headers);
+            } catch (SapiException $e) {
+                if (!$e->retryable || $attempt >= $this->retries) {
+                    throw $e;
+                }
+                usleep($this->delayMs * 1000 * 2 ** $attempt);
+            }
+        }
+    }
+
+    /**
+     * @param array<string, mixed>|null $body
+     * @param array<string, string>     $headers
+     *
+     * @return array<mixed>
+     */
+    private function attempt(string $method, string $path, ?array $body, array $headers): array
     {
         $json = $body === null ? null : json_encode($body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $headers += ['Accept' => 'application/json'] + ($json === null ? [] : ['Content-Type' => 'application/json']);
@@ -183,7 +216,7 @@ final class SapiClient
             $text('message') ?? sprintf('Unexpected response from the provider (HTTP %d).', $status),
             $status,
             $text('code'),
-            is_bool($error['retryable'] ?? null) ? $error['retryable'] : in_array($status, [429, 502, 503, 504], true),
+            ($error['retryable'] ?? null) === true,
             $details,
             $text('correlation_id'),
         );

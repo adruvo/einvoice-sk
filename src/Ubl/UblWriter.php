@@ -68,6 +68,15 @@ final class UblWriter
             $reference = $this->node($this->node($root, 'BillingReference'), 'InvoiceDocumentReference');
             $this->text($reference, 'ID', $number);
         }
+        foreach ($invoice->attachments as $file) {
+            $reference = $this->node($root, 'AdditionalDocumentReference');
+            $this->text($reference, 'ID', $file->id ?? $file->filename);
+            $this->text($reference, 'DocumentDescription', $file->description);
+            $this->text($this->node($reference, 'Attachment'), 'EmbeddedDocumentBinaryObject', $file->data, [
+                'mimeCode' => $file->mimeType,
+                'filename' => $file->filename,
+            ]);
+        }
     }
 
     private function party(\DOMElement $parent, Party $party, bool $supplier): void
@@ -238,7 +247,7 @@ final class UblWriter
         if ($value === '') {
             return; // Peppol forbids empty elements.
         }
-        if (preg_match('/^[^\x00-\x08\x0B\x0C\x0E-\x1F]*$/uD', $value) !== 1) {
+        if ($name !== 'EmbeddedDocumentBinaryObject' && preg_match('/^[^\x00-\x08\x0B\x0C\x0E-\x1F]*$/uD', $value) !== 1) {
             throw new \InvalidArgumentException($name . ' contains characters that are not allowed in XML.');
         }
         $document = $this->document($parent);

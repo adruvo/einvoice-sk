@@ -3,3 +3,5 @@ includes:
 parameters:
     level: max
     paths: [src]
+    # Needs an optional package; tested by the official-validation job.
+    excludePaths: [src/Validation/OfficialValidator.php]

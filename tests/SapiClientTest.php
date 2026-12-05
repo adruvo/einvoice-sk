@@ -84,6 +84,21 @@ final class SapiClientTest extends TestCase implements Transport
         self::assertStringEndsWith('/document/receive/a%2Fb', $this->requests[3][1]);
     }
 
+    public function testOutageIsRetriedWithTheSameKey(): void
+    {
+        $down = [503, '{"error":{"category":"TEMPORARY","code":"X","message":"Down","retryable":true}}'];
+        $this->responses = [self::TOKEN, $down, $down, [202, '{"providerDocumentId":"doc_1","status":"ACCEPTED"}']];
+        $client = new SapiClient('https://ap.example', 'id', 'secret', $this, delayMs: 0);
+
+        self::assertSame('doc_1', $client->send($this->invoice()));
+        self::assertSame($this->requests[1], $this->requests[3]);
+
+        // The SAPI-SK specification allows a retry only when the provider says so.
+        $this->responses = [[503, 'Service unavailable']];
+        $this->expectExceptionMessage('HTTP 503');
+        $client->send($this->invoice());
+    }
+
     public function testInboxLoadsAllPages(): void
     {
         $page = static fn(string $id, string $next): array => [200, (string) json_encode(['documents' => [[

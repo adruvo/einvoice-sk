@@ -6,14 +6,15 @@
     "keywords": ["symfony", "efaktura", "e-invoice", "peppol", "slovakia"],
     "require": {
         "php": "^8.2",
-        "adruvo/einvoice-sk": "^0.1",
+        "adruvo/einvoice-sk": "^0.2",
+        "psr/cache": "^2.0 || ^3.0",
         "symfony/config": "^6.4 || ^7.0 || ^8.0",
         "symfony/console": "^6.4 || ^7.0 || ^8.0",
         "symfony/dependency-injection": "^6.4 || ^7.0 || ^8.0",
         "symfony/http-kernel": "^6.4 || ^7.0 || ^8.0"
     },
     "require-dev": {"phpunit/phpunit": "^10.5 || ^11.0 || ^12.0", "symfony/framework-bundle": "^6.4 || ^7.0 || ^8.0"},
-    "repositories": [{"type": "path", "url": "../..", "options": {"versions": {"adruvo/einvoice-sk": "0.1.0"}}}],
+    "repositories": [{"type": "path", "url": "../..", "options": {"versions": {"adruvo/einvoice-sk": "0.2.0"}}}],
     "autoload": {"psr-4": {"Adruvo\\EInvoice\\Bundle\\": "src/"}},
     "autoload-dev": {"psr-4": {"Adruvo\\EInvoice\\Bundle\\Tests\\": "tests/"}}
 }
