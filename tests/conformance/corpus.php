@@ -10,7 +10,6 @@ use Adruvo\EInvoice\Model\Address;
 use Adruvo\EInvoice\Model\AllowanceCharge as AC;
 use Adruvo\EInvoice\Model\DocumentType as T;
 use Adruvo\EInvoice\Model\Party;
-use Adruvo\EInvoice\Model\Payment;
 use Adruvo\EInvoice\Model\Vat;
 use Adruvo\EInvoice\Model\VatCategory;
 use Adruvo\EInvoice\Ubl\UblWriter;
@@ -22,7 +21,7 @@ function p(array $o = [])
 }
 function b()
 {
-    return EInvoice::make()->number('1')->issueDate('2027-01-15')->dueDate('2027-01-30')->supplier(p())->customer(p())->buyerReference('R')->bankTransfer('SK3112000000198742637541', '1')->defaultVat(Vat::rate(23))->addItem('Práca', 1, 500);
+    return EInvoice::make()->number('1')->issueDate('2027-01-15')->dueDate('2027-01-30')->supplier(p())->customer(p())->buyerReference('R')->payment('SK3112000000198742637541', '1')->defaultVat(Vat::rate(23))->addItem('Práca', 1, 500);
 }
 $at = new Address('Ring 1', 'Wien', '1010', 'AT');
 $c = [
@@ -49,7 +48,7 @@ $c = [
             'Item/StandardItemIdentification/ID/@schemeID' => '0160', 'Item/AdditionalItemProperty/Name' => 'Farba', 'Item/AdditionalItemProperty/Value' => 'modrá',
             'Item/AdditionalItemProperty[2]/Name' => 'Veľkosť', 'Item/AdditionalItemProperty[2]/Value' => 'L',
             'Price/AllowanceCharge/ChargeIndicator' => 'false', 'Price/AllowanceCharge/Amount' => '1', 'Price/AllowanceCharge/BaseAmount' => '10']),
-    'ok-debit' => b()->payment(new Payment(code: '59'))->field('PaymentMeans/PaymentMandate/ID', 'M1'),
+    'ok-debit' => b()->payment(code: '59')->field('PaymentMeans/PaymentMandate/ID', 'M1'),
     'ok-representative' => b()->supplier(p(['icDph' => null, 'address' => $at, 'icoScheme' => null]))->field('TaxRepresentativeParty/PartyName/Name', 'Zástupca')
         ->field('TaxRepresentativeParty/PostalAddress/Country/IdentificationCode', 'SK')->field('TaxRepresentativeParty/PartyTaxScheme/CompanyID', 'SK2020000004')
         ->field('TaxRepresentativeParty/PartyTaxScheme/TaxScheme/ID', 'VAT'),
@@ -63,7 +62,7 @@ $c = [
     'no-supplier-vat' => b()->supplier(p(['icDph' => null])),
     'outside-with-vat' => EInvoice::make()->number('1')->issueDate('2027-01-15')->dueDate('2027-01-30')->buyerReference('x')->supplier(p())->customer(p())->addItem('P', 1, 10, Vat::outsideScope()),
     'outside-mixed' => b()->addItem('P', 1, 1, Vat::outsideScope()),
-    'no-iban' => b()->payment(new Payment()),
+    'no-iban' => b()->payment(),
     'reverse-no-customer' => b()->customer(p(['icDph' => null, 'ico' => null]))->addItem('S', 1, 1, Vat::reverseCharge()),
     'eu-missing' => b()->customer(p(['icDph' => null]))->addItem('S', 1, 1, Vat::intraCommunity()),
     'no-address' => b()->customer(p(['address' => new Address()])),
@@ -85,8 +84,8 @@ $c = [
     'bad-unit' => b()->addItem('X', 1, 1, unit: 'ks'),
     'bad-country' => b()->customer(p(['address' => new Address('a', 'b', 'c', 'XX')])),
     'bad-vat-prefix' => b()->supplier(p(['icDph' => '2020000004'])),
-    'bad-payment-code' => b()->payment(new Payment('SK3112000000198742637541', code: '999')),
-    'debit' => b()->payment(new Payment(code: '59')),
+    'bad-payment-code' => b()->payment('SK3112000000198742637541', code: '999'),
+    'debit' => b()->payment(code: '59'),
     'bad-scheme' => b()->customer(p(['dic' => null, 'endpoint' => 'x', 'endpointScheme' => '1234'])),
     'czk-novat' => b()->currency('CZK'),
     'zero-qty' => b()->addItem('X', 0, 5),

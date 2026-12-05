@@ -11,6 +11,8 @@
 
 1. **Core without a framework.** `integrations/laravel` and `integrations/symfony-bundle` are separate packages.
 2. **One immutable model.** The builder, XML, JSON and SAPI all go through `Model\Invoice`.
+   The builder is immutable too: every method returns a copy, so a half-filled builder is a safe template.
+   The methods carry `#[\NoDiscard]`, so PHP 8.5 warns when a result is thrown away.
 3. **Exact decimals, never floats.** `brick/math` is hidden behind the internal `Decimal` class.
 4. **No guessed VAT rate.** An item without VAT is an error.
 5. **Import loses nothing silently.** The reader writes the invoice again and reports every difference from the source.

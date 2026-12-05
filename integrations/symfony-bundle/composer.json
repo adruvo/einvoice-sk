@@ -6,7 +6,7 @@
     "keywords": ["symfony", "efaktura", "e-invoice", "peppol", "slovakia"],
     "require": {
         "php": "^8.2",
-        "adruvo/einvoice-sk": "^0.3",
+        "adruvo/einvoice-sk": "^0.4",
         "psr/cache": "^2.0 || ^3.0",
         "symfony/config": "^6.4 || ^7.0 || ^8.0",
         "symfony/console": "^6.4 || ^7.0 || ^8.0",

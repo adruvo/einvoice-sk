@@ -139,7 +139,7 @@ function code(array $post, array $lines): string
         $code .= sprintf("    ->addItem(%s, %s, %s, %s, %s)\n", $q($name), $q($quantity), $q($price), $rate, $q($unit));
     }
     if (text($post, 'iban') !== '') {
-        $code .= '    ->bankTransfer(' . $q(text($post, 'iban')) . (text($post, 'vs') === '' ? '' : ', ' . $q(text($post, 'vs'))) . ")\n";
+        $code .= '    ->payment(' . $q(text($post, 'iban')) . (text($post, 'vs') === '' ? '' : ', ' . $q(text($post, 'vs'))) . ")\n";
     }
 
     return rtrim($code) . ";\n\n\$xml = \$invoice->toXml();\n";
@@ -174,17 +174,17 @@ function create(array $post, array $t, string $lang): never
 
     $builder = EInvoice::make();
     if (text($post, 'number') !== '') {
-        $builder->number(text($post, 'number'));
+        $builder = $builder->number(text($post, 'number'));
     }
     foreach (['issueDate', 'dueDate', 'reference' => 'orderReference'] as $field => $method) {
         $value = text($post, is_int($field) ? $method : $field);
         if ($value !== '') {
-            $builder->$method($value);
+            $builder = $builder->$method($value);
         }
     }
     foreach (['supplier', 'customer'] as $key) {
         $value = static fn(string $field): ?string => text($post, $key, $field) === '' ? null : text($post, $key, $field);
-        $builder->$key(new Party(
+        $builder = $builder->$key(new Party(
             text($post, $key, 'name'),
             new Address($value('street'), $value('city'), $value('zip')),
             dic: $value('dic'),
@@ -193,10 +193,10 @@ function create(array $post, array $t, string $lang): never
         ));
     }
     foreach ($lines as [$name, $quantity, $unit, $price, $vat]) {
-        $builder->addItem($name, $quantity, $price, vat($vat), $unit);
+        $builder = $builder->addItem($name, $quantity, $price, vat($vat), $unit);
     }
     if (text($post, 'iban') !== '') {
-        $builder->bankTransfer(text($post, 'iban'), text($post, 'vs') === '' ? null : text($post, 'vs'));
+        $builder = $builder->payment(text($post, 'iban'), text($post, 'vs') === '' ? null : text($post, 'vs'));
     }
     try {
         $invoice = $builder->build();

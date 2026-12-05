@@ -8,7 +8,7 @@ Slovenské eFaktúry 2027 v PHP. Vytvorte, skontrolujte, načítajte a odošlite
 composer require adruvo/einvoice-sk
 ```
 
-> **Stav: 0.3.** API sa do verzie 1.0 ešte môže zmeniť.
+> **Stav: 0.4.** API sa do verzie 1.0 ešte môže zmeniť.
 
 ```php
 use Adruvo\EInvoice\EInvoice;
@@ -27,6 +27,7 @@ $faktura = EInvoice::make()
     ->addItem('Tvorba webu', 1, 500, Vat::rate(23))
     ->dueDate('2027-01-30');
 
+// Každá metóda vráti nový builder, takže rozpracovaný slúži ako bezpečná šablóna.
 $faktura->validate()->messages(); // zrozumiteľné chyby po slovensky
 $xml = $faktura->toXml();
 ```

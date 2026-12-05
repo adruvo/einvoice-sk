@@ -8,7 +8,7 @@ Slovak e-invoices (eFaktúra 2027) in PHP. Create, check, import and send Peppol
 composer require adruvo/einvoice-sk
 ```
 
-> **Status: 0.3.** The API may change before 1.0.
+> **Status: 0.4.** The API may change before 1.0.
 
 ```php
 use Adruvo\EInvoice\EInvoice;
@@ -27,6 +27,7 @@ $invoice = EInvoice::make()
     ->addItem('Web development', 1, 500, Vat::rate(23))
     ->dueDate('2027-01-30');
 
+// Every method returns a new builder, so a half-filled one is a safe template.
 $invoice->validate()->messages('en'); // readable errors, in Slovak or English
 $xml = $invoice->toXml();
 ```

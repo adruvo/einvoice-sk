@@ -12,7 +12,6 @@ use Adruvo\EInvoice\Model\Address;
 use Adruvo\EInvoice\Model\AllowanceCharge;
 use Adruvo\EInvoice\Model\Attachment;
 use Adruvo\EInvoice\Model\Party;
-use Adruvo\EInvoice\Model\Payment;
 use Adruvo\EInvoice\Model\Vat;
 use Adruvo\EInvoice\Peppol\ParticipantLookup;
 use Adruvo\EInvoice\Sapi\FakeProvider;
@@ -54,7 +53,7 @@ final class RemainingTest extends TestCase
     public function testLessCommonMethods(): void
     {
         $builder = self::invoice()->taxPointDate('2027-01-14')->paymentTerms('Do 15 dní')->rounding('0.02')
-            ->payment(new Payment('SK3112000000198742637541', '1'))
+            ->payment('SK3112000000198742637541', '1')
             ->addItem('Stroj', 1, 100, Vat::export(), fields: ['Item/SellersItemIdentification/ID' => 'SKU-1'])
             ->addAllowance(AllowanceCharge::surcharge(5, 'Doprava', Vat::export()))
             ->delivery('2027-01-14', 'US')->field('ContractDocumentReference/ID', 'Z-12')

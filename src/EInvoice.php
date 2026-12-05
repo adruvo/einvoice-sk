@@ -24,7 +24,10 @@ use Adruvo\EInvoice\Validation\SlovakValidator;
 use Adruvo\EInvoice\Validation\Validator;
 use Adruvo\EInvoice\Validation\Violation;
 
-/** Fluent entry point. Setters change this object, build() returns an immutable invoice. */
+/**
+ * Fluent entry point. Every method returns a new builder and leaves the old one unchanged,
+ * so a builder can serve as a template for many invoices. build() returns the immutable invoice.
+ */
 final class EInvoice
 {
     /** @var array<string, mixed> */
@@ -50,106 +53,124 @@ final class EInvoice
         return (new JsonCodec())->decode($json);
     }
 
+    #[\NoDiscard]
     public function number(string $number): self
     {
         return $this->set('number', $number);
     }
 
+    #[\NoDiscard]
     public function type(DocumentType $type): self
     {
         return $this->set('type', $type);
     }
 
+    #[\NoDiscard]
     public function supplier(Party $supplier): self
     {
         return $this->set('supplier', $supplier);
     }
 
+    #[\NoDiscard]
     public function customer(Party $customer): self
     {
         return $this->set('customer', $customer);
     }
 
     /** Defaults to today. */
+    #[\NoDiscard]
     public function issueDate(\DateTimeInterface|string $date): self
     {
         return $this->set('issueDate', $this->date($date));
     }
 
+    #[\NoDiscard]
     public function dueDate(\DateTimeInterface|string $date): self
     {
         return $this->set('dueDate', $this->date($date));
     }
 
     /** Dátum dodania (zdaniteľného plnenia), when it differs from the issue date. */
+    #[\NoDiscard]
     public function taxPointDate(\DateTimeInterface|string $date): self
     {
         return $this->set('taxPointDate', $this->date($date));
     }
 
     /** Actual delivery, required for supplies to another EU country. */
+    #[\NoDiscard]
     public function delivery(\DateTimeInterface|string $date, ?string $country = null): self
     {
         return $this->set('deliveryDate', $this->date($date))->set('deliveryCountry', $country);
     }
 
     /** @param int|float|string|null $vatInEur total VAT in EUR, required when the currency is not EUR */
+    #[\NoDiscard]
     public function currency(string $currency, int|float|string|null $vatInEur = null): self
     {
         return $this->set('currency', $currency)->set('vatInEur', $vatInEur);
     }
 
+    #[\NoDiscard]
     public function buyerReference(string $reference): self
     {
         return $this->set('buyerReference', $reference);
     }
 
+    #[\NoDiscard]
     public function orderReference(string $reference): self
     {
         return $this->set('orderReference', $reference);
     }
 
+    #[\NoDiscard]
     public function note(string $note): self
     {
         return $this->set('note', $note);
     }
 
+    #[\NoDiscard]
     public function paymentTerms(string $terms): self
     {
         return $this->set('paymentTerms', $terms);
     }
 
-    public function bankTransfer(string $iban, ?string $variableSymbol = null, ?string $bic = null): self
+    /**
+     * @param string|null $reference variable symbol or another payment reference
+     * @param string      $code      UNCL4461 means of payment: 30 credit transfer (default), 58 SEPA credit transfer, 59 SEPA direct debit
+     */
+    #[\NoDiscard]
+    public function payment(?string $iban = null, ?string $reference = null, ?string $bic = null, string $code = '30'): self
     {
-        return $this->set('payment', new Payment($iban, $variableSymbol, $bic));
+        return $this->set('payment', new Payment($iban, $reference, $bic, $code));
     }
 
-    public function payment(Payment $payment): self
-    {
-        return $this->set('payment', $payment);
-    }
-
+    #[\NoDiscard]
     public function corrects(string ...$invoiceNumbers): self
     {
         return $this->set('precedingInvoices', array_values($invoiceNumbers));
     }
 
+    #[\NoDiscard]
     public function prepaid(int|float|string $amount): self
     {
         return $this->set('prepaid', $amount);
     }
 
+    #[\NoDiscard]
     public function rounding(int|float|string $amount): self
     {
         return $this->set('rounding', $amount);
     }
 
     /** VAT for items added without their own. There is no built-in default rate. */
+    #[\NoDiscard]
     public function defaultVat(Vat $vat): self
     {
-        $this->defaultVat = $vat;
+        $copy = clone $this;
+        $copy->defaultVat = $vat;
 
-        return $this;
+        return $copy;
     }
 
     /**
@@ -168,9 +189,10 @@ final class EInvoice
         array $allowances = [],
         array $fields = [],
     ): self {
-        $this->items[] = [$name, $quantity, $price, $vat, Units::code($unit), $description, $allowances, $fields];
+        $copy = clone $this;
+        $copy->items[] = [$name, $quantity, $price, $vat, Units::code($unit), $description, $allowances, $fields];
 
-        return $this;
+        return $copy;
     }
 
     /**
@@ -178,6 +200,7 @@ final class EInvoice
      *
      * @see https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/tree/
      */
+    #[\NoDiscard]
     public function field(string $path, string $value): self
     {
         /** @var array<string, string> $current */
@@ -188,6 +211,7 @@ final class EInvoice
         return $this->set('fields', $current);
     }
 
+    #[\NoDiscard]
     public function addAllowance(AllowanceCharge $allowance): self
     {
         /** @var list<AllowanceCharge> $current */
@@ -196,6 +220,7 @@ final class EInvoice
         return $this->set('allowances', [...$current, $allowance]);
     }
 
+    #[\NoDiscard]
     public function attach(Attachment $file): self
     {
         /** @var list<Attachment> $current */
@@ -283,9 +308,10 @@ final class EInvoice
 
     private function set(string $key, mixed $value): self
     {
-        $this->data[$key] = $value;
+        $copy = clone $this;
+        $copy->data[$key] = $value;
 
-        return $this;
+        return $copy;
     }
 
     private function date(\DateTimeInterface|string $date): \DateTimeImmutable

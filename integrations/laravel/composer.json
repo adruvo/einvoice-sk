@@ -6,7 +6,7 @@
     "keywords": ["laravel", "efaktura", "e-invoice", "peppol", "slovakia"],
     "require": {
         "php": "^8.2",
-        "adruvo/einvoice-sk": "^0.3",
+        "adruvo/einvoice-sk": "^0.4",
         "illuminate/console": "^10.0 || ^11.0 || ^12.0 || ^13.0",
         "illuminate/support": "^10.0 || ^11.0 || ^12.0 || ^13.0"
     },

@@ -1,6 +1,6 @@
 # Návod: bežné situácie
 
-Každá ukážka sa pri zmene balíčka automaticky spustí a skontroluje. Všetky vychádzajú z tohto začiatku:
+Každá ukážka sa pri zmene balíčka automaticky spustí a skontroluje. Každá metóda vráti novú faktúru a pôvodnú nezmení, preto sa výsledok vždy ukladá do premennej. Všetky ukážky vychádzajú z tohto začiatku:
 
 ```php
 use Adruvo\EInvoice\EInvoice;
@@ -18,13 +18,13 @@ $faktura = EInvoice::make()
     ->supplier($dodavatel)
     ->customer($odberatel)
     ->orderReference('OBJ-42')
-    ->bankTransfer('SK31 1200 0000 1987 4263 7541', '20270001');
+    ->payment('SK31 1200 0000 1987 4263 7541', '20270001');
 ```
 
 ## Viac sadzieb DPH a zľava
 
 ```php
-$faktura
+$faktura = $faktura
     ->addItem('Tvorba webu', 8, 50, Vat::rate(23), 'hod')
     ->addItem('Kniha', 2, '9.99', Vat::rate(5), 'ks')
     ->addAllowance(AllowanceCharge::discount(20, 'Vernostná zľava', Vat::rate(23)));
@@ -35,7 +35,7 @@ $faktura
 Na faktúre nesmie byť žiadne IČ DPH, ani odberateľa.
 
 ```php
-$faktura
+$faktura = $faktura
     ->supplier(new Party('Ján Novák', new Address('Hlavná 1', 'Košice', '04001'), dic: '2020000004', ico: '12345678'))
     ->customer(new Party('Odberateľ a.s.', new Address('Dlhá 5', 'Žilina', '01001'), dic: '2020000015', ico: '87654321'))
     ->addItem('Oprava bicykla', 1, 30, Vat::outsideScope());
@@ -44,13 +44,13 @@ $faktura
 ## Prenesenie daňovej povinnosti
 
 ```php
-$faktura->addItem('Stavebné práce', 1, 1000, Vat::reverseCharge());
+$faktura = $faktura->addItem('Stavebné práce', 1, 1000, Vat::reverseCharge());
 ```
 
 ## Oslobodené od DPH
 
 ```php
-$faktura->addItem('Školenie', 1, 200, Vat::exempt('dodanie je oslobodené od dane'));
+$faktura = $faktura->addItem('Školenie', 1, 200, Vat::exempt('dodanie je oslobodené od dane'));
 ```
 
 ## Dodanie do iného štátu EÚ
@@ -58,7 +58,7 @@ $faktura->addItem('Školenie', 1, 200, Vat::exempt('dodanie je oslobodené od da
 Treba IČ DPH odberateľa, dátum a krajinu dodania. Zahraničná firma má namiesto DIČ vlastnú adresu v sieti Peppol.
 
 ```php
-$faktura
+$faktura = $faktura
     ->customer(new Party('Kunde GmbH', new Address('Ring 1', 'Wien', '1010', 'AT'),
         icDph: 'ATU12345678', endpoint: 'ATU12345678', endpointScheme: '9914'))
     ->addItem('Stolička', 10, 45, Vat::intraCommunity(), 'ks')
@@ -70,7 +70,7 @@ $faktura
 Druhý údaj je celková DPH v eurách.
 
 ```php
-$faktura->currency('CZK', '4.60')->addItem('Servis', 1, 500, Vat::rate(23));
+$faktura = $faktura->currency('CZK', '4.60')->addItem('Servis', 1, 500, Vat::rate(23));
 ```
 
 ## Dobropis
@@ -78,7 +78,7 @@ $faktura->currency('CZK', '4.60')->addItem('Servis', 1, 500, Vat::rate(23));
 Sumy sa píšu kladné.
 
 ```php
-$faktura
+$faktura = $faktura
     ->type(DocumentType::CreditNote)
     ->corrects('20260099')
     ->addItem('Vrátený tovar', 1, 100, Vat::rate(23));
@@ -87,7 +87,7 @@ $faktura
 ## Opravná faktúra
 
 ```php
-$faktura
+$faktura = $faktura
     ->type(DocumentType::Corrected)
     ->corrects('20260099')
     ->addItem('Tvorba webu', -2, 50, Vat::rate(23), 'hod');
@@ -98,7 +98,7 @@ $faktura
 Vystaví ju odberateľ za dodávateľa, napríklad mliekareň za farmára. `send()` ju pošle z účtu odberateľa dodávateľovi.
 
 ```php
-$faktura
+$faktura = $faktura
     ->type(DocumentType::SelfBilled)
     ->note('vyhotovenie faktúry odberateľom') // vyžaduje zákon o DPH
     ->addItem('Mlieko', 1000, '0.45', Vat::rate(5), 'l');
@@ -107,7 +107,7 @@ $faktura
 ## Odpočítaná záloha
 
 ```php
-$faktura->addItem('Tvorba webu', 1, 1000, Vat::rate(23))->prepaid(300);
+$faktura = $faktura->addItem('Tvorba webu', 1, 1000, Vat::rate(23))->prepaid(300);
 ```
 
 ## Príloha, zmluva a kód tovaru
@@ -115,7 +115,7 @@ $faktura->addItem('Tvorba webu', 1, 1000, Vat::rate(23))->prepaid(300);
 Pole, ktoré nemá vlastnú metódu, zapíšete podľa [oficiálneho zoznamu](https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/tree/).
 
 ```php
-$faktura
+$faktura = $faktura
     ->addItem('Tričko', 3, 12, Vat::rate(23), 'ks', fields: ['Item/SellersItemIdentification/ID' => 'SKU-1'])
     ->field('ContractDocumentReference/ID', 'Z-12')
     ->field('InvoicePeriod/StartDate', '2027-01-01')
@@ -128,13 +128,15 @@ $faktura
 `toHtml()` vytvorí čitateľnú stránku. Vytlačte ju z prehliadača alebo ju dajte knižnici na PDF, napríklad Dompdf. Prijatú faktúru zobrazí `(new HtmlWriter())->write($prijata->invoice)`.
 
 ```php
-$html = $faktura->addItem('Tvorba webu', 1, 500, Vat::rate(23))->toHtml();
+$faktura = $faktura->addItem('Tvorba webu', 1, 500, Vat::rate(23));
+$html = $faktura->toHtml();
 ```
 
 ## Prijatá faktúra
 
 ```php
-$xml = $faktura->addItem('Tvorba webu', 1, 500, Vat::rate(23))->toXml();
+$faktura = $faktura->addItem('Tvorba webu', 1, 500, Vat::rate(23));
+$xml = $faktura->toXml();
 
 $prijata = EInvoice::fromXml($xml);
 $prijata->invoice->supplier->name;       // Dodávateľ s.r.o.

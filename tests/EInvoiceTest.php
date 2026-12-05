@@ -41,7 +41,7 @@ final class EInvoiceTest extends TestCase
             ->supplier(self::party('Dodávateľ & syn s.r.o.'))
             ->customer(self::party('Odberateľ a.s.'))
             ->buyerReference('OBJ-1')
-            ->bankTransfer('SK31 1200 0000 1987 4263 7541', '20270001')
+            ->payment('SK31 1200 0000 1987 4263 7541', '20270001')
             ->defaultVat(Vat::rate(23))
             ->addItem('Web development', 1, 500);
     }
@@ -181,11 +181,22 @@ final class EInvoiceTest extends TestCase
         yield ['PaymentMeans[9]/PaymentID'];
     }
 
+    public function testBuilderIsATemplate(): void
+    {
+        $template = self::invoice();
+        $first = $template->number('1')->addItem('Kniha', 1, 10, Vat::rate(5))->note('A');
+        $second = $template->number('2')->defaultVat(Vat::rate(19))->addItem('Pero', 1, 2);
+
+        self::assertSame(['20270001', 1, null], [$template->build()->number, count($template->build()->lines), $template->build()->note]);
+        self::assertSame(['1', 2, 'A'], [$first->build()->number, count($first->build()->lines), $first->build()->note]);
+        self::assertSame(['2', '19', '19'], [$second->build()->number, $second->build()->lines[0]->vat->rate, $second->build()->lines[1]->vat->rate]);
+    }
+
     public function testVatIsRoundedPerRateNotPerLine(): void
     {
         $invoice = self::invoice();
         foreach (range(1, 3) as $n) {
-            $invoice->addItem("Položka $n", 1, 0.07, Vat::rate(5));
+            $invoice = $invoice->addItem("Položka $n", 1, 0.07, Vat::rate(5));
         }
         $totals = $invoice->build()->totals();
 
@@ -298,7 +309,7 @@ final class EInvoiceTest extends TestCase
     #[DataProvider('documents')]
     public function testReadablePage(EInvoice $builder): void
     {
-        $builder->note('<script>alert(1)</script>');
+        $builder = $builder->note('<script>alert(1)</script>');
         foreach (['sk', 'en'] as $locale) {
             $html = $builder->toHtml($locale);
             self::assertTrue((new \DOMDocument())->loadXML(str_replace(['<br>', '<!DOCTYPE html>'], ['<br/>', ''], (string) preg_replace('/<meta[^>]*>/', '', $html))));
@@ -314,7 +325,7 @@ final class EInvoiceTest extends TestCase
     {
         $rules = static fn(string $iban): array => array_column(EInvoice::make()->number('1')
             ->supplier(new Party('A', new Address(null)))->customer(new Party('B', new Address(null)))
-            ->bankTransfer($iban)->validate()->violations, 'rule');
+            ->payment($iban)->validate()->violations, 'rule');
 
         self::assertNotContains('EISK-07', $rules('SK31 1200 0000 1987 4263 7541'));
         self::assertNotContains('EISK-07', $rules('GB82WEST12345698765432'));

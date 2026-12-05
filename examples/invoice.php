@@ -17,6 +17,6 @@ echo EInvoice::make()
     ->supplier($supplier)
     ->customer($customer)
     ->orderReference('OBJ-42')
-    ->bankTransfer('SK3112000000198742637541', '20270001')
+    ->payment('SK3112000000198742637541', '20270001')
     ->addItem('Web development', 1, 500, Vat::rate(23))
     ->toXml();
