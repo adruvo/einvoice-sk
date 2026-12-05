@@ -117,6 +117,16 @@ final class SlovakValidator implements Validator
             'Dodávateľ musí mať uvedené IČO alebo IČ DPH.',
             'The supplier must have an IČO or a VAT number.',
         );
+        // § 74 (1) j) of the VAT act 222/2004.
+        $this->check(
+            !$i->type->isSelfBilled() || $i->supplier->address->country !== 'SK'
+                || str_contains((string) $i->note, 'vyhotovenie faktúry odberateľom'),
+            'EISK-08',
+            'note',
+            'Do poznámky doplňte text „vyhotovenie faktúry odberateľom“, vyžaduje ho zákon o DPH.',
+            'Add the text "vyhotovenie faktúry odberateľom" to the note, the Slovak VAT act requires it.',
+            Severity::Warning,
+        );
         if ($i->type === DocumentType::Corrected) {
             $this->check(
                 $i->supplier->address->country === 'SK' && $i->customer->address->country === 'SK',

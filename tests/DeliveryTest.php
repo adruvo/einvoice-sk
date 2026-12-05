@@ -4,11 +4,17 @@ declare(strict_types=1);
 
 namespace Adruvo\EInvoice\Tests;
 
+use Adruvo\EInvoice\Accounts\Company;
+use Adruvo\EInvoice\Accounts\EfakturaAccounts;
+use Adruvo\EInvoice\Accounts\EpostakAccounts;
 use Adruvo\EInvoice\Delivery\DeliveryState;
 use Adruvo\EInvoice\Delivery\EfakturaStatus;
 use Adruvo\EInvoice\Delivery\EpostakStatus;
 use Adruvo\EInvoice\Delivery\Webhook;
+use Adruvo\EInvoice\Model\Address;
+use Adruvo\EInvoice\Model\Party;
 use Adruvo\EInvoice\Sapi\SapiClient;
+use Adruvo\EInvoice\Sapi\SapiException;
 use Adruvo\EInvoice\Sapi\Transport;
 use PHPUnit\Framework\TestCase;
 
@@ -20,9 +26,12 @@ final class DeliveryTest extends TestCase implements Transport
     /** @var list<string> */
     private array $urls = [];
 
+    private ?string $body = null;
+
     public function request(string $method, string $url, array $headers, ?string $body): array
     {
         $this->urls[] = $url;
+        $this->body = $body;
 
         return [200, (string) array_shift($this->responses)];
     }
@@ -65,5 +74,45 @@ final class DeliveryTest extends TestCase implements Transport
         self::assertSame('participant_not_found', $check->check('doc')->error);
         self::assertSame(DeliveryState::Pending, $check->check('doc')->state);
         self::assertSame('https://dev.epostak.sk/api/v1/documents/doc/status', $this->urls[1]);
+    }
+
+    public function testAccountsAtEfaktura(): void
+    {
+        $accounts = new EfakturaAccounts('key', $this);
+        $this->responses = [
+            '{"data":[{"id":"a","name":"Firma","ico":"12345678"}]}',
+            '{"data":{"org_id":"b","reused":false}}',
+            '{"data":{"status":"enrolled"}}',
+            '{"data":{}}',
+        ];
+        self::assertEquals([new Company('a', 'Firma', '12345678')], $accounts->all());
+        self::assertSame('b', $accounts->add(new Party('Nová', new Address('Hlavná 1', 'Košice', '04001'), '2020000004')));
+        self::assertSame([
+            'name' => 'Nová',
+            'dic' => '2020000004',
+            'address' => ['street' => 'Hlavná 1', 'city' => 'Košice', 'postalCode' => '04001', 'country' => 'SK'],
+        ], json_decode((string) $this->body, true));
+        self::assertSame('enrolled', $accounts->register('b', 'a1b2'));
+        self::assertSame('{"verificationTokenHex":"a1b2"}', $this->body);
+        $this->expectException(SapiException::class);
+        $accounts->add(new Party('Nová'));
+    }
+
+    public function testAccountsAtEpostak(): void
+    {
+        $sapi = new SapiClient('https://dev.epostak.sk/sapi/v1', 'id', 'secret', $this);
+        $accounts = new EpostakAccounts($sapi, 'https://dev.epostak.sk/api/v1/', $this);
+        $this->responses = [
+            '{"access_token":"t","expires_in":900}',
+            '{"firms":[{"id":"a","name":"Firma","ico":"12345678","peppolId":"0245:2020000004"}]}',
+            '{"consentUrl":"https://epostak.sk/x"}',
+            '{}',
+        ];
+        self::assertSame('0245:2020000004', $accounts->all()[0]->participantId);
+        self::assertSame('https://epostak.sk/x', $accounts->invite('2020000004', true));
+        self::assertStringContainsString('"relationshipMode":"managed_service"', (string) $this->body);
+        self::assertSame('https://dev.epostak.sk/api/v1/consent-offers', $this->urls[2]);
+        $this->expectException(SapiException::class);
+        $accounts->invite('2020000004', false);
     }
 }

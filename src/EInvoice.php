@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Adruvo\EInvoice;
 
 use Adruvo\EInvoice\Exception\InvalidInvoice;
+use Adruvo\EInvoice\Html\HtmlWriter;
 use Adruvo\EInvoice\Json\JsonCodec;
 use Adruvo\EInvoice\Model\AllowanceCharge;
 use Adruvo\EInvoice\Model\Attachment;
@@ -236,6 +237,16 @@ final class EInvoice
         }
 
         return (new UblWriter())->write($this->build());
+    }
+
+    /**
+     * A readable page for print or for a PDF library. For a received invoice use HtmlWriter.
+     *
+     * @param string $locale sk or en
+     */
+    public function toHtml(string $locale = 'sk'): string
+    {
+        return (new HtmlWriter($locale))->write($this->build());
     }
 
     public function toJson(): string

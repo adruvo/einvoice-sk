@@ -37,6 +37,7 @@ $xml = $invoice->toXml();
 - **Readable errors** in Slovak and English, with the official rule number and the place of the problem.
 - **Every Peppol field.** The common ones have methods, all others work by their [official path](https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/tree/): `->field('ContractDocumentReference/ID', 'Z-12')`. For an item use `addItem(..., fields: ['Item/SellersItemIdentification/ID' => 'SKU-1'])`.
 - **XML import without losses.** `EInvoice::fromXml($xml)->differences` lists totals that do not match and anything outside Peppol.
+- **Readable invoice** for print or PDF: `toHtml()`.
 - **JSON.** `toJson()` and `EInvoice::fromJson()`.
 - **Sending and receiving** through any provider (digitálny poštár) that supports [SAPI-SK](https://www.sapi-sk.sk).
 - **Attachments.** `->attach(Attachment::fromFile('report.pdf'))`.
@@ -88,6 +89,21 @@ $check->check($id)->state; // Pending, Delivered or Failed
 For another provider implement `StatusCheck`.
 
 Both providers can also call you. `Webhook::isValid($body, $signature, $timestamp, $secret)` checks that the call is really theirs.
+
+## Companies of your customers
+
+When you send for other companies, you can add them from your application:
+
+```php
+$accounts = new EfakturaAccounts($partnerKey);                        // eFaktúra.sk
+$id = $accounts->add($party);
+$accounts->register($id, $codeFromFinancialAdministration);
+
+$accounts = new EpostakAccounts($sapi, 'https://dev.epostak.sk/api/v1'); // ePošťák
+$link = $accounts->invite('2020000004', youPay: false);               // the owner confirms there
+
+$accounts->all(); // both
+```
 
 ## Official validation without Java
 

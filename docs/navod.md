@@ -100,6 +100,7 @@ Vystaví ju odberateľ za dodávateľa, napríklad mliekareň za farmára. `send
 ```php
 $faktura
     ->type(DocumentType::SelfBilled)
+    ->note('vyhotovenie faktúry odberateľom') // vyžaduje zákon o DPH
     ->addItem('Mlieko', 1000, '0.45', Vat::rate(5), 'l');
 ```
 
@@ -120,6 +121,14 @@ $faktura
     ->field('InvoicePeriod/StartDate', '2027-01-01')
     ->field('InvoicePeriod/EndDate', '2027-01-31')
     ->attach(Attachment::fromContent('vykaz.csv', "datum;hodiny\n2027-01-10;8\n", 'Výkaz práce'));
+```
+
+## Faktúra na tlač alebo PDF
+
+`toHtml()` vytvorí čitateľnú stránku. Vytlačte ju z prehliadača alebo ju dajte knižnici na PDF, napríklad Dompdf. Prijatú faktúru zobrazí `(new HtmlWriter())->write($prijata->invoice)`.
+
+```php
+$html = $faktura->addItem('Tvorba webu', 1, 500, Vat::rate(23))->toHtml();
 ```
 
 ## Prijatá faktúra

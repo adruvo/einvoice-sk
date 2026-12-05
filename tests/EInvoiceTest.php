@@ -295,6 +295,21 @@ final class EInvoiceTest extends TestCase
         self::assertEquals($invoice->build(), EInvoice::fromJson($invoice->toJson()));
     }
 
+    #[DataProvider('documents')]
+    public function testReadablePage(EInvoice $builder): void
+    {
+        $builder->note('<script>alert(1)</script>');
+        foreach (['sk', 'en'] as $locale) {
+            $html = $builder->toHtml($locale);
+            self::assertTrue((new \DOMDocument())->loadXML(str_replace(['<br>', '<!DOCTYPE html>'], ['<br/>', ''], (string) preg_replace('/<meta[^>]*>/', '', $html))));
+            self::assertStringNotContainsString('<script', $html);
+            $payable = explode('.', $builder->build()->totals()->payable);
+            self::assertStringContainsString($payable[1], $html);
+        }
+        self::assertStringContainsString("1\u{a0}234\u{a0}567,50\u{a0}EUR", self::invoice()->addItem('X', 1, '1234067.5', Vat::rate(0))
+            ->toHtml());
+    }
+
     public function testIbanChecksum(): void
     {
         $rules = static fn(string $iban): array => array_column(EInvoice::make()->number('1')

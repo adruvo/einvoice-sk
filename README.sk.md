@@ -36,6 +36,7 @@ $xml = $faktura->toXml();
 - **Faktúry, dobropisy, opravné, zálohové a samofaktúry** s presnými súčtami.
 - **Zrozumiteľné chyby** po slovensky a anglicky, s číslom oficiálneho pravidla a miestom problému.
 - **Import XML.** `EInvoice::fromXml($xml)->differences` vypíše súčty, ktoré nesedia, a údaje mimo Peppolu. Nič iné sa nestratí.
+- **Čitateľná faktúra** na tlač alebo PDF: `toHtml()`.
 - **JSON.** `toJson()` a `EInvoice::fromJson()`.
 - **Odosielanie a príjem** cez každého digitálneho poštára, ktorý podporuje [SAPI-SK](https://www.sapi-sk.sk).
 - **Prílohy.** `->attach(Attachment::fromFile('vykaz.pdf'))`.
@@ -87,6 +88,21 @@ $stav->check($id)->state; // Pending, Delivered alebo Failed
 ```
 
 Pre iného poštára implementujte `StatusCheck`. Ak vám poštár volá sám, pravosť overí `Webhook::isValid($body, $signature, $timestamp, $secret)`.
+
+## Firmy vašich zákazníkov
+
+Ak posielate za iné firmy, pridáte ich priamo z aplikácie:
+
+```php
+$ucty = new EfakturaAccounts($partnerskyKluc);                        // eFaktúra.sk
+$id = $ucty->add($firma);
+$ucty->register($id, $kodZFinancnejSpravy);
+
+$ucty = new EpostakAccounts($sapi, 'https://dev.epostak.sk/api/v1');  // ePošťák
+$odkaz = $ucty->invite('2020000004', youPay: false);                  // majiteľ firmy ho potvrdí
+
+$ucty->all(); // obaja
+```
 
 ## Všetky oficiálne pravidlá bez Javy
 
