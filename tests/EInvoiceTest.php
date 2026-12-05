@@ -287,6 +287,12 @@ final class EInvoiceTest extends TestCase
         }
     }
 
+    public function testJsonKeepsAnInvoiceWithoutItems(): void
+    {
+        $invoice = EInvoice::make()->number('1')->supplier(self::party('A'))->customer(self::party('B'));
+        self::assertEquals($invoice->build(), EInvoice::fromJson($invoice->toJson()));
+    }
+
     public function testIbanChecksum(): void
     {
         $rules = static fn(string $iban): array => array_column(EInvoice::make()->number('1')

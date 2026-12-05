@@ -60,8 +60,9 @@ final class SapiClient
     /**
      * Sends the invoice and returns the document identifier of the provider.
      *
-     * The idempotency key is derived from the content. Providers keep keys for 24 hours: until then a repeated
-     * call for the same invoice does not deliver it again, but may end with status 409.
+     * It is safe to call this again for the same invoice, for example after a crash: the provider returns the
+     * original identifier and does not deliver it twice. Providers remember this for 24 hours. To deliver the same
+     * invoice again after a failed delivery, pass a new idempotency key.
      *
      * @throws InvalidInvoice
      * @throws SapiException
@@ -82,7 +83,8 @@ final class SapiClient
                 'processId' => Ns::PROFILE,
                 'senderParticipantId' => $sender,
                 'receiverParticipantId' => (string) $invoice->customer->participantId(),
-                'creationDateTime' => gmdate('Y-m-d\TH:i:s\Z'),
+                // Not the current time: a repeated request must have the same body.
+                'creationDateTime' => $invoice->issueDate->format('Y-m-d') . 'T00:00:00Z',
             ],
             'payload' => $xml,
             'payloadFormat' => 'XML',

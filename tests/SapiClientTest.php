@@ -63,6 +63,7 @@ final class SapiClientTest extends TestCase implements Transport
         self::assertSame('0245:2020000004', $headers['X-Peppol-Participant-Id']);
         self::assertMatchesRegularExpression('/^[\da-f]{8}-[\da-f]{4}-5[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/', $headers['Idempotency-Key']);
         self::assertSame($headers['Idempotency-Key'], $this->requests[2][2]['Idempotency-Key']);
+        self::assertSame($body, $this->requests[2][3]);
         self::assertSame(hash('sha256', $data['payload']), $data['checksum']);
         self::assertStringEndsWith('billing:3.0::2.1', $data['metadata']['documentTypeId']);
     }

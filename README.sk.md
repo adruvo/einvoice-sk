@@ -61,7 +61,7 @@ foreach ($sapi->inbox('0245:2020000004') as $dokument) {
 }
 ```
 
-Keď neprišla odpoveď alebo poštár označí chybu ako dočasnú, klient požiadavku zopakuje s rovnakým kľúčom.
+Keď neprišla odpoveď alebo poštár označí chybu ako dočasnú, klient požiadavku zopakuje s rovnakým kľúčom. Bezpečné je aj poslať tú istú faktúru znova do 24 hodín: dostanete pôvodné číslo a nedoručí sa dvakrát.
 
 Ak posielate za viac firiem, stačí prepnúť účet: `$sapi->withAccount($clientId, $clientSecret)->send($faktura->build())`.
 
@@ -124,7 +124,7 @@ Oba pridajú príkaz `einvoice:validate faktura.xml` a služby `SapiClient` a `V
 ## Obmedzenia
 
 - Vstavaná kontrola funguje hneď po inštalácii a chyby vysvetlí zrozumiteľne. Pokrýva najčastejšie pravidlá. Na všetky oficiálne pravidlá pridajte voliteľný `OfficialValidator`, ktorý spustí obe kontroly.
-- SAPI-SK klient vychádza zo zverejnenej špecifikácie. Odosielanie aj príjem boli vyskúšané v sandboxe eFaktúra.sk a odosielanie v sandboxe ePošťáka, nie v ostrej prevádzke.
+- SAPI-SK klient vychádza zo zverejnenej špecifikácie. Odosielanie aj príjem boli vyskúšané v sandboxoch eFaktúra.sk a ePošťáka, nie v ostrej prevádzke.
 - Toto nie je daňové poradenstvo.
 
 Licencia: MIT.
