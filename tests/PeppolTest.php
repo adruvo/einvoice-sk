@@ -99,6 +99,10 @@ final class PeppolTest extends TestCase
 
         $wrong = $validator->validateXml(str_replace('>615.00</cbc:PayableAmount>', '>600.00</cbc:PayableAmount>', $xml));
         self::assertSame('BR-CO-16', $wrong->errors()[0]->rule);
+        // A field the built-in check does not look at.
+        $invoice = EInvoice::fromXml(str_replace('<cac:AccountingSupplierParty>', '<cac:InvoicePeriod><cbc:StartDate>2027-02-01</cbc:StartDate>'
+            . '<cbc:EndDate>2027-01-01</cbc:EndDate></cac:InvoicePeriod><cac:AccountingSupplierParty>', $xml))->invoice;
+        self::assertContains('BR-29', array_column($validator->validate($invoice)->errors(), 'rule'));
 
         $selfBilled = str_replace([':poacc:billing:', '>380<'], [':poacc:selfbilling:', '>389<'], $xml);
         self::assertSame([], $validator->validateXml($selfBilled)->messages());
