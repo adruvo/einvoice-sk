@@ -33,4 +33,4 @@
 
 ## Open
 
-- Online validator, webhooks, split repositories for the two integrations.
+- Public address of the online validator (`demo/`), webhooks, split repositories for the two integrations.

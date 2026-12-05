@@ -32,6 +32,22 @@ final class OfficialValidator implements Validator
         'PEPPOL-EN16931-UBL' => '6436303f7a2c1a4bf5eddd5c89fb0c60e2d563cd725f2ab12b2fd5ad98680ad6',
     ];
 
+    /** Slovak wording of the official rules about totals. */
+    private const SLOVAK = [
+        'BR-CO-10' => 'Súčet riadkov nesedí so sumami jednotlivých riadkov.',
+        'BR-CO-11' => 'Súčet zliav nesedí s jednotlivými zľavami na faktúre.',
+        'BR-CO-12' => 'Súčet príplatkov nesedí s jednotlivými príplatkami na faktúre.',
+        'BR-CO-13' => 'Suma bez DPH sa musí rovnať súčtu riadkov mínus zľavy plus príplatky.',
+        'BR-CO-14' => 'Celková DPH sa musí rovnať súčtu DPH za jednotlivé sadzby.',
+        'BR-CO-15' => 'Suma s DPH sa musí rovnať sume bez DPH plus DPH.',
+        'BR-CO-16' => 'Suma na úhradu sa musí rovnať sume s DPH mínus zaplatená suma plus zaokrúhlenie.',
+        'BR-CO-17' => 'DPH za sadzbu sa musí rovnať základu krát sadzba, zaokrúhlene na dve desatinné miesta.',
+        'BR-CO-18' => 'Vo faktúre chýba rozpis DPH.',
+        'BR-S-08' => 'Základ DPH za sadzbu nesedí so súčtom riadkov, príplatkov a zliav s touto sadzbou.',
+        'BR-S-09' => 'DPH za sadzbu sa musí rovnať základu krát sadzba.',
+        'PEPPOL-EN16931-R120' => 'Suma riadka sa musí rovnať množstvu krát cena plus príplatky mínus zľavy.',
+    ];
+
     private readonly Schematron $schematron;
 
     public function __construct(string $rulesDir, private readonly Validator $builtIn = new SlovakValidator())
@@ -85,7 +101,7 @@ final class OfficialValidator implements Validator
         return new Result($found);
     }
 
-    /** Checks any UBL invoice, including parts this library does not import. Official messages are in English. */
+    /** Checks any UBL invoice, including parts this library does not import. Most official messages are in English. */
     public function validateXml(string $xml): Result
     {
         $report = $this->schematron->validate((new UblReader())->unwrap($xml));
@@ -94,7 +110,7 @@ final class OfficialValidator implements Validator
             $found[] = new Violation(
                 $finding->ruleId,
                 $finding->location,
-                $finding->message,
+                self::SLOVAK[$finding->ruleId] ?? $finding->message,
                 $finding->message,
                 $finding->severity === OfficialSeverity::Fatal ? Severity::Error : Severity::Warning,
             );

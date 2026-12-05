@@ -1,0 +1,15 @@
+{
+    "name": "adruvo/einvoice-sk-demo",
+    "description": "Online validator of Slovak e-invoices",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": "^8.3",
+        "adruvo/einvoice-sk": "^0.3.1",
+        "intragile/php-einvoicing": "~1.3.0"
+    },
+    "scripts": {
+        "post-install-cmd": "einvoice-rules var/rules",
+        "post-update-cmd": "einvoice-rules var/rules"
+    }
+}
