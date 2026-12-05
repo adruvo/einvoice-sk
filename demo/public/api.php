@@ -275,7 +275,14 @@ try {
     }
     check($xml, $t, $lang);
 } catch (InvalidXml $e) {
-    reply(['items' => [['kind' => 'error', 'label' => $t['error'], 'text' => $e->getMessage(), 'rule' => '', 'path' => '']]] + $message($t['unreadable']));
+    // The library explains in English; the reason is shown in the language of the page and the detail stays below it.
+    $detail = $e->getMessage();
+    $text = match (true) {
+        str_starts_with($detail, 'Not well-formed XML') => $t['notXml'],
+        str_starts_with($detail, 'DOCTYPE') => $t['doctype'],
+        default => $t['notInvoice'],
+    };
+    reply(['items' => [['kind' => 'error', 'label' => $t['error'], 'text' => $text, 'rule' => $detail, 'path' => '']]] + $message($t['unreadable']));
 } catch (Throwable $e) {
     error_log((string) $e);
     http_response_code(500);

@@ -17,7 +17,7 @@ return [
         'waiting' => 'Pridajte faktúru', 'checking' => 'Kontrolujem', 'failed' => 'Kontrola zlyhala. Skúste to znova.',
         'ok' => 'Faktúra je v poriadku', 'warn' => 'Platná, s upozornením', 'bad' => 'Faktúra má chyby', 'error' => 'Chyba', 'warning' => 'Upozornenie',
         'okText' => 'Spĺňa všetky kontrolované pravidlá.', 'total' => 'Na úhradu', 'base' => 'Základ', 'big' => 'Súbor je väčší ako 5 MB.', 'notNumber' => 'zadajte číslo.', 'badDate' => 'Zadajte platný dátum.',
-        'unreadable' => 'Toto nie je faktúra vo formáte UBL.', 'rules' => 'Oficiálne pravidlá Peppol', 'legal' => 'Výsledok nie je daňové poradenstvo.', 'package' => 'PHP balíček na GitHube',
+        'unreadable' => 'Toto nie je faktúra vo formáte UBL.', 'notXml' => 'Súbor nie je správne zapísané XML.', 'doctype' => 'XML s DOCTYPE sa z bezpečnostných dôvodov nekontroluje.', 'notInvoice' => 'V súbore chýba povinná časť faktúry.', 'rules' => 'Oficiálne pravidlá Peppol', 'legal' => 'Výsledok nie je daňové poradenstvo.', 'package' => 'PHP balíček na GitHube',
         'fix' => 'XML sa dá stiahnuť po oprave chýb.',
     ],
     'en' => [
@@ -34,7 +34,7 @@ return [
         'waiting' => 'Add an invoice', 'checking' => 'Checking', 'failed' => 'The check failed. Try again.',
         'ok' => 'The invoice is correct', 'warn' => 'Valid, with a warning', 'bad' => 'The invoice has errors', 'error' => 'Error', 'warning' => 'Warning',
         'okText' => 'It meets every rule we check.', 'total' => 'Amount due', 'base' => 'Base', 'big' => 'The file is larger than 5 MB.', 'notNumber' => 'enter a number.', 'badDate' => 'Enter a valid date.',
-        'unreadable' => 'This is not a UBL invoice.', 'rules' => 'Official Peppol rules', 'legal' => 'The result is not tax advice.', 'package' => 'PHP package on GitHub',
+        'unreadable' => 'This is not a UBL invoice.', 'notXml' => 'The file is not well-formed XML.', 'doctype' => 'For security, XML with a DOCTYPE is not checked.', 'notInvoice' => 'A required part of the invoice is missing.', 'rules' => 'Official Peppol rules', 'legal' => 'The result is not tax advice.', 'package' => 'PHP package on GitHub',
         'fix' => 'You can download the XML once the errors are fixed.',
     ],
 ];
