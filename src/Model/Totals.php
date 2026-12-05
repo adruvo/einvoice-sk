@@ -59,7 +59,7 @@ final class Totals
             $tax = Decimal::round($base->multipliedBy(Decimal::of($vat->rate))->multipliedBy(Decimal::of('0.01')));
             $vatTotal = $vatTotal->plus($tax);
             $reason = $reasons === [] ? null : implode('; ', $reasons);
-            $subtotals[] = new VatSubtotal(new Vat($vat->category, $vat->rate, $reason), (string) $base, (string) $tax);
+            $subtotals[] = new VatSubtotal(new Vat($vat->category, $vat->rate, $reason, $vat->reasonCode), (string) $base, (string) $tax);
         }
 
         $withoutVat = $lines->minus($discounts)->plus($surcharges);

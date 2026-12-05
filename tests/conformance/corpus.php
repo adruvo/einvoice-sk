@@ -42,6 +42,21 @@ $c = [
     'ok-return' => b()->addItem('Vratka', -1, 20),
     'ok-terms' => b()->paymentTerms('14 dní'),
     'ok-decimals' => b()->addItem('X', '1.333', '0.12345'),
+    'ok-fields' => b()->field('ContractDocumentReference/ID', 'Z-12')->field('InvoicePeriod/StartDate', '2027-01-01')->field('InvoicePeriod/EndDate', '2027-01-31')
+        ->field('ProjectReference/ID', 'P1')->field('DespatchDocumentReference/ID', 'DL1')->field('AccountingSupplierParty/Party/PartyName/Name', 'Značka')
+        ->field('AdditionalDocumentReference/ID', 'web')->field('AdditionalDocumentReference/Attachment/ExternalReference/URI', 'https://example.com/a.pdf')
+        ->addItem('Tričko', 2, 9, fields: ['Item/SellersItemIdentification/ID' => 'SKU-1', 'Item/StandardItemIdentification/ID' => '8590000000008',
+            'Item/StandardItemIdentification/ID/@schemeID' => '0160', 'Item/AdditionalItemProperty/Name' => 'Farba', 'Item/AdditionalItemProperty/Value' => 'modrá',
+            'Item/AdditionalItemProperty[2]/Name' => 'Veľkosť', 'Item/AdditionalItemProperty[2]/Value' => 'L',
+            'Price/AllowanceCharge/ChargeIndicator' => 'false', 'Price/AllowanceCharge/Amount' => '1', 'Price/AllowanceCharge/BaseAmount' => '10']),
+    'ok-debit' => b()->payment(new Payment(code: '59'))->field('PaymentMeans/PaymentMandate/ID', 'M1'),
+    'ok-representative' => b()->supplier(p(['icDph' => null, 'address' => $at, 'icoScheme' => null]))->field('TaxRepresentativeParty/PartyName/Name', 'Zástupca')
+        ->field('TaxRepresentativeParty/PostalAddress/Country/IdentificationCode', 'SK')->field('TaxRepresentativeParty/PartyTaxScheme/CompanyID', 'SK2020000004')
+        ->field('TaxRepresentativeParty/PartyTaxScheme/TaxScheme/ID', 'VAT'),
+    'ok-eu-period' => b()->customer(p(['address' => $at, 'icDph' => 'ATU12345678', 'ico' => null]))->addItem('S', 1, 10, Vat::intraCommunity())
+        ->field('InvoicePeriod/StartDate', '2027-01-01')->field('Delivery/DeliveryLocation/Address/Country/IdentificationCode', 'AT'),
+    'ok-debit-note' => b()->type(T::DebitNote),
+    'ok-reason-codes' => b()->addItem('S', 1, 10, new Vat(VatCategory::ReverseCharge, 0, null, 'VATEX-EU-AE'))->addAllowance(new AC(false, 1, '', Vat::rate(23), '95')),
     'credit-nopay' => EInvoice::make()->type(T::CreditNote)->number('1')->issueDate('2027-01-15')->dueDate('2027-01-30')->supplier(p())->customer(p())->buyerReference('R')->addItem('P', 1, 5, Vat::rate(23)),
     'no-ref' => b()->buyerReference(''),
     'no-due' => EInvoice::make()->number('1')->issueDate('2027-01-15')->supplier(p())->customer(p())->buyerReference('R')->addItem('P', 1, 5, Vat::rate(23)),

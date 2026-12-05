@@ -14,6 +14,8 @@ final class Vat
         public readonly VatCategory $category,
         int|float|string $rate = 0,
         public readonly ?string $reason = null,
+        /** Code of the reason from the VATEX list. */
+        public readonly ?string $reasonCode = null,
     ) {
         $this->rate = Decimal::plain($rate);
     }

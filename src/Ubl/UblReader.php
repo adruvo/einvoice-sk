@@ -25,13 +25,74 @@ final class UblReader
     {
         $root = $this->load($xml);
         try {
-            $invoice = $this->invoice($root);
-            $written = $this->load((new UblWriter())->write($invoice));
+            $this->sort($root);
+            $written = $this->load((new UblWriter())->write($this->invoice($root)));
+            $this->sort($written);
+            [$fields, $lineFields, $differences] = $this->others($root, $written);
+
+            return new ImportedInvoice($this->invoice($root, $fields, $lineFields), $differences);
         } catch (\InvalidArgumentException $e) {
             throw new InvalidXml($e->getMessage(), 0, $e);
         }
+    }
 
-        return new ImportedInvoice($invoice, array_diff_assoc($this->leaves($root), $this->leaves($written)));
+    /**
+     * Everything the typed model does not know: official Peppol fields to keep, and real differences.
+     *
+     * @return array{array<string, string>, array<int, array<string, string>>, array<string, string>}
+     */
+    private function others(\DOMElement $root, \DOMElement $written): array
+    {
+        $writer = new FieldWriter($written);
+        $known = $this->leaves($written);
+        $fields = $lines = $differences = [];
+        foreach ($this->leaves($root) as $path => $value) {
+            if (($known[$path] ?? null) === $value || ($value === '0' && str_starts_with($path, '/LegalMonetaryTotal'))) {
+                continue;
+            }
+            $field = ltrim(str_replace('[1]', '', $path), '/');
+            try {
+                if (isset($known[$path])) {
+                    throw new \InvalidArgumentException('The value is different.');
+                }
+                $writer->set($field, $value);
+            } catch (\InvalidArgumentException) {
+                $differences[$path] = $value;
+                continue;
+            }
+            if (preg_match('~^/(?:Invoice|CreditNote)Line\[(\d+)\]/(.+)$~D', $path, $match) === 1) {
+                $lines[(int) $match[1] - 1][str_replace('[1]', '', $match[2])] = $value;
+            } else {
+                $fields[$field] = $value;
+            }
+        }
+
+        return [$fields, $lines, $differences];
+    }
+
+    /** Puts repeated elements into the order in which the writer creates them. It has no meaning in UBL. */
+    private function sort(\DOMElement $root): void
+    {
+        $first = [
+            'AdditionalDocumentReference' => fn(\DOMElement $n): string => $this->all($n, 'Attachment/EmbeddedDocumentBinaryObject') === [] ? '1' : '0',
+            'PartyTaxScheme' => fn(\DOMElement $n): string => $this->get($n, 'TaxScheme/ID') === 'VAT' ? '0' : '1',
+            'TaxTotal' => fn(\DOMElement $n): string => $this->all($n, 'TaxSubtotal') === [] ? '1' : '0',
+            'TaxSubtotal' => fn(\DOMElement $n): string => $this->get($n, 'TaxCategory/ID') . '|' . Decimal::plain($this->get($n, 'TaxCategory/Percent') ?? '0'),
+        ];
+        foreach ($first as $name => $key) {
+            $groups = [];
+            foreach ($root->getElementsByTagNameNS(Ns::CAC, $name) as $node) {
+                $groups[spl_object_id($node->parentNode ?? $root)][] = $node;
+            }
+            foreach ($groups as $nodes) {
+                $sorted = $nodes;
+                usort($sorted, static fn(\DOMElement $a, \DOMElement $b): int => strcmp($key($a), $key($b)));
+                $end = end($nodes)->nextSibling;
+                foreach ($sorted as $node) {
+                    $node->parentNode?->insertBefore($node, $end);
+                }
+            }
+        }
     }
 
     /** Takes the invoice out of the Peppol envelope. An invoice without an envelope stays the same. */
@@ -93,17 +154,22 @@ final class UblReader
         $reader->close();
     }
 
-    private function invoice(\DOMElement $root): Invoice
+    /**
+     * @param array<string, string>             $fields
+     * @param array<int, array<string, string>> $lineFields
+     */
+    private function invoice(\DOMElement $root, array $fields = [], array $lineFields = []): Invoice
     {
         $credit = $root->localName === 'CreditNote';
         $code = $this->must($root, $credit ? 'CreditNoteTypeCode' : 'InvoiceTypeCode');
         $type = DocumentType::tryFrom($code);
-        if ($type === null || ($type === DocumentType::CreditNote) !== $credit) {
+        if ($type === null || $type->isCreditNote() !== $credit) {
             throw new InvalidXml(sprintf('Unsupported document type code "%s".', $code));
         }
 
         $vatInEur = null;
-        if ($this->get($root, 'TaxCurrencyCode') === 'EUR') {
+        $vatCurrency = $this->get($root, 'TaxCurrencyCode');
+        if ($vatCurrency !== null) {
             foreach ($this->all($root, 'TaxTotal') as $total) {
                 if ($this->all($total, 'TaxSubtotal') === []) {
                     $vatInEur = $this->get($total, 'TaxAmount');
@@ -114,7 +180,10 @@ final class UblReader
         // Exemption reasons are stored once per VAT category, not on the lines.
         $reasons = [];
         foreach ($this->all($root, 'TaxTotal/TaxSubtotal/TaxCategory') as $category) {
-            $reasons[(string) $this->get($category, 'ID')] = $this->get($category, 'TaxExemptionReason');
+            $reasons[(string) $this->get($category, 'ID')] = [
+                $this->get($category, 'TaxExemptionReason'),
+                $this->get($category, 'TaxExemptionReasonCode'),
+            ];
         }
 
         $dueDate = $this->get($root, $credit ? 'PaymentMeans/PaymentDueDate' : 'DueDate');
@@ -126,8 +195,9 @@ final class UblReader
             supplier: $this->party($root, 'AccountingSupplierParty/Party'),
             customer: $this->party($root, 'AccountingCustomerParty/Party'),
             lines: array_map(
-                fn(\DOMElement $line): Line => $this->line($line, $credit, $reasons),
-                $this->all($root, $credit ? 'CreditNoteLine' : 'InvoiceLine'),
+                fn(\DOMElement $line, int $index): Line => $this->line($line, $credit, $reasons, $lineFields[$index] ?? []),
+                $nodes = $this->all($root, $credit ? 'CreditNoteLine' : 'InvoiceLine'),
+                array_keys($nodes),
             ),
             type: $type,
             currency: $this->must($root, 'DocumentCurrencyCode'),
@@ -154,6 +224,8 @@ final class UblReader
             rounding: $this->get($root, 'LegalMonetaryTotal/PayableRoundingAmount') ?? 0,
             vatInEur: $vatInEur,
             attachments: $this->attachments($root),
+            fields: $fields,
+            vatCurrency: $vatCurrency ?? 'EUR',
         );
     }
 
@@ -194,8 +266,11 @@ final class UblReader
         );
     }
 
-    /** @param array<string, string|null> $reasons */
-    private function line(\DOMElement $node, bool $credit, array $reasons): Line
+    /**
+     * @param array<string, array{string|null, string|null}> $reasons
+     * @param array<string, string>                          $fields
+     */
+    private function line(\DOMElement $node, bool $credit, array $reasons, array $fields): Line
     {
         $name = $credit ? 'CreditedQuantity' : 'InvoicedQuantity';
         $quantity = $this->all($node, $name)[0] ?? throw new InvalidXml('Missing element ' . $name . '.');
@@ -212,11 +287,12 @@ final class UblReader
             allowances: $this->allowances($node, $reasons),
             baseQuantity: $this->get($node, 'Price/BaseQuantity') ?? 1,
             id: $this->must($node, 'ID'),
+            fields: $fields,
         );
     }
 
     /**
-     * @param array<string, string|null> $reasons
+     * @param array<string, array{string|null, string|null}> $reasons
      *
      * @return list<AllowanceCharge>
      */
@@ -230,6 +306,7 @@ final class UblReader
                 $this->must($node, 'Amount'),
                 $this->get($node, 'AllowanceChargeReason') ?? '',
                 $vat === null ? null : $this->vat($vat, $reasons),
+                $this->get($node, 'AllowanceChargeReasonCode'),
             );
         }, $this->all($parent, 'AllowanceCharge'));
     }
@@ -254,14 +331,14 @@ final class UblReader
         return $result;
     }
 
-    /** @param array<string, string|null> $reasons */
+    /** @param array<string, array{string|null, string|null}> $reasons */
     private function vat(\DOMElement $node, array $reasons): Vat
     {
         $code = $this->must($node, 'ID');
         $category = VatCategory::tryFrom($code)
             ?? throw new InvalidXml(sprintf('Unsupported VAT category "%s".', $code));
 
-        return new Vat($category, $this->get($node, 'Percent') ?? 0, $reasons[$code] ?? null);
+        return new Vat($category, $this->get($node, 'Percent') ?? 0, ...$reasons[$code] ?? []);
     }
 
     private function optionalDate(\DOMElement $node, string $path): ?\DateTimeImmutable

@@ -19,7 +19,7 @@ final class Ns
 
     public static function documentTypeId(DocumentType $type): string
     {
-        $root = $type === DocumentType::CreditNote ? self::CREDIT_NOTE . '::CreditNote' : self::INVOICE . '::Invoice';
+        $root = $type->isCreditNote() ? self::CREDIT_NOTE . '::CreditNote' : self::INVOICE . '::Invoice';
 
         return $root . '##' . self::CUSTOMIZATION . '::2.1';
     }

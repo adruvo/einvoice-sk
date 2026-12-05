@@ -10,6 +10,7 @@ use Adruvo\EInvoice\Model\Address;
 use Adruvo\EInvoice\Model\Invoice;
 use Adruvo\EInvoice\Model\Party;
 use Adruvo\EInvoice\Model\Vat;
+use Adruvo\EInvoice\Sapi\FakeProvider;
 use Adruvo\EInvoice\Sapi\SapiClient;
 use Adruvo\EInvoice\Sapi\SapiException;
 use Adruvo\EInvoice\Sapi\Transport;
@@ -111,6 +112,35 @@ final class SapiClientTest extends TestCase implements Transport
         }
         self::assertSame(['1', '2'], $ids);
         self::assertStringEndsWith('?status=RECEIVED&pageToken=n%3D', $this->requests[2][1]);
+    }
+
+    public function testFakeProvider(): void
+    {
+        $provider = new FakeProvider();
+        $client = new SapiClient('https://fake.test', 'id', 'secret', $provider, delayMs: 0);
+        self::assertSame('sent-1', $client->send($this->invoice()));
+        self::assertSame('1', EInvoice::fromXml($provider->sent[0])->invoice->number);
+
+        $id = $provider->deliver($provider->sent[0]);
+        self::assertCount(1, iterator_to_array($client->inbox('0245:2020000015')));
+        self::assertSame($provider->sent[0], $client->download('0245:2020000015', $id));
+        $client->acknowledge('0245:2020000015', $id);
+        self::assertCount(0, iterator_to_array($client->inbox('0245:2020000015')));
+
+        $provider->failNext(503, retryable: true);
+        self::assertSame('sent-2', $client->send($this->invoice()));
+        $provider->failNext(422, 'VALIDATION');
+        $this->expectExceptionMessage('VALIDATION');
+        $client->send($this->invoice());
+    }
+
+    public function testEveryCompanyHasItsOwnToken(): void
+    {
+        $empty = [200, '{"documents":[]}'];
+        $client = $this->client(self::TOKEN, $empty, self::TOKEN, $empty);
+        iterator_to_array($client->inbox('0245:1'));
+        iterator_to_array($client->withAccount('other', 'secret')->inbox('0245:2'));
+        self::assertSame([], $this->responses);
     }
 
     public function testPlainHttpIsRefused(): void

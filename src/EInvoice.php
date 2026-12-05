@@ -28,7 +28,7 @@ final class EInvoice
 {
     /** @var array<string, mixed> */
     private array $data = [];
-    /** @var list<array{string, int|float|string, int|float|string, Vat|null, string, string|null, list<AllowanceCharge>}> */
+    /** @var list<array{string, int|float|string, int|float|string, Vat|null, string, string|null, list<AllowanceCharge>, array<string, string>}> */
     private array $items = [];
     private ?Vat $defaultVat = null;
 
@@ -155,6 +155,7 @@ final class EInvoice
      * @param int|float|string      $price      net unit price
      * @param string                $unit       Slovak name (ks, hod, kg) or UN/ECE code (C62, HUR, KGM)
      * @param list<AllowanceCharge> $allowances
+     * @param array<string, string> $fields     other fields of the item, for example ['Item/SellersItemIdentification/ID' => 'SKU-1']
      */
     public function addItem(
         string $name,
@@ -164,10 +165,26 @@ final class EInvoice
         string $unit = 'C62',
         ?string $description = null,
         array $allowances = [],
+        array $fields = [],
     ): self {
-        $this->items[] = [$name, $quantity, $price, $vat, Units::code($unit), $description, $allowances];
+        $this->items[] = [$name, $quantity, $price, $vat, Units::code($unit), $description, $allowances, $fields];
 
         return $this;
+    }
+
+    /**
+     * Any other field of Peppol BIS Billing 3.0: field('ContractDocumentReference/ID', 'Z-12').
+     *
+     * @see https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/tree/
+     */
+    public function field(string $path, string $value): self
+    {
+        /** @var array<string, string> $current */
+        $current = $this->data['fields'] ?? [];
+
+        $current[$path] = $value;
+
+        return $this->set('fields', $current);
     }
 
     public function addAllowance(AllowanceCharge $allowance): self
@@ -194,9 +211,9 @@ final class EInvoice
             throw new InvalidInvoice(new Result($missing));
         }
         $lines = [];
-        foreach ($this->items as [$name, $quantity, $price, $vat, $unit, $description, $allowances]) {
+        foreach ($this->items as [$name, $quantity, $price, $vat, $unit, $description, $allowances, $fields]) {
             $vat ??= $this->defaultVat ?? throw new \LogicException('Unreachable.');
-            $lines[] = new Line($name, $quantity, $price, $vat, $unit, $description, $allowances);
+            $lines[] = new Line($name, $quantity, $price, $vat, $unit, $description, $allowances, fields: $fields);
         }
 
         // @phpstan-ignore argument.type (every setter is typed, only the array is not)

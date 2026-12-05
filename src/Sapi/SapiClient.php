@@ -42,6 +42,21 @@ final class SapiClient
         $this->baseUrl = rtrim($baseUrl, '/');
     }
 
+    /** The same client for another company, for applications that send invoices of more companies. */
+    public function withAccount(string $clientId, #[\SensitiveParameter] string $clientSecret, ?string $baseUrl = null): self
+    {
+        return new self(
+            $baseUrl ?? $this->baseUrl,
+            $clientId,
+            $clientSecret,
+            $this->transport,
+            $this->validator,
+            $this->tokens,
+            $this->retries,
+            $this->delayMs,
+        );
+    }
+
     /**
      * Sends the invoice and returns the document identifier of the provider.
      *

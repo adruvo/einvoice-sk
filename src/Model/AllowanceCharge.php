@@ -11,12 +11,16 @@ final class AllowanceCharge
 {
     public readonly string $amount;
 
-    /** @param Vat|null $vat required on document level, ignored on a line */
+    /**
+     * @param Vat|null    $vat        required on document level, ignored on a line
+     * @param string|null $reasonCode UNCL5189 for a discount, UNCL7161 for a surcharge
+     */
     public function __construct(
         public readonly bool $charge,
         int|float|string $amount,
         public readonly string $reason,
         public readonly ?Vat $vat = null,
+        public readonly ?string $reasonCode = null,
     ) {
         $this->amount = Decimal::plain($amount);
     }

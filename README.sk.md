@@ -40,9 +40,11 @@ $xml = $faktura->toXml();
 - **Odosielanie a príjem** cez každého digitálneho poštára, ktorý podporuje [SAPI-SK](https://www.sapi-sk.sk).
 - **Prílohy.** `->attach(Attachment::fromFile('vykaz.pdf'))`.
 - **Overenie príjemcu.** `(new ParticipantLookup())->canReceive($odberatel)` sa opýta priamo siete Peppol, bez účtu.
+- **Všetky polia Peppol.** Bežné majú vlastnú metódu, ostatné zapíšete cez `->field('ContractDocumentReference/ID', 'Z-12')`.
+- **Viac firiem naraz** cez `$sapi->withAccount(...)` a testy bez poskytovateľa cez `FakeProvider`.
 - **Slovenské jednotky.** `ks`, `hod` či `m2` sa zmenia na oficiálne kódy.
 - **Stav doručenia** a overenie webhookov pri eFaktúra.sk a ePošťákovi, návod je v [anglickom README](README.md#delivery-status).
-- **Úplná oficiálna validácia bez Javy** podľa pravidiel Peppol 3.1.0, návod je v [anglickom README](README.md#official-validation-without-java).
+- **Úplná oficiálna validácia bez Javy** podľa pravidiel Peppol 3.1.0, s chybami po slovensky, návod je v [anglickom README](README.md#official-validation-without-java).
 - **Balíčky pre Laravel a Symfony:** `composer require adruvo/einvoice-sk-laravel` alebo `composer require adruvo/einvoice-sk-bundle`.
 
 Vyžaduje PHP 8.2+ s ext-dom a ext-xmlreader. Jediná závislosť je `brick/math`.

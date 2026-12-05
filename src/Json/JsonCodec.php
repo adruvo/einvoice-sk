@@ -105,6 +105,14 @@ final class JsonCodec
             return $this->hydrate($name, $value, $path);
         }
 
+        if ($parameter->getName() === 'fields') {
+            if (!is_array($value) || $value !== array_filter($value, 'is_string')) {
+                throw new InvalidJson(sprintf('%s must be an object with strings.', $path));
+            }
+
+            return $value;
+        }
+
         return $name === 'array' ? $this->list($parameter->getName(), $value, $path) : $value;
     }
 

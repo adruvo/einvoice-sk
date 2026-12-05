@@ -103,11 +103,11 @@ final class SlovakValidator implements Validator
             'Unknown payment code. A credit transfer is 30.',
         );
         $this->check(
-            !in_array($i->payment?->code, ['49', '59'], true),
+            !in_array($i->payment?->code, ['49', '59'], true) || isset($i->fields['PaymentMeans/PaymentMandate/ID']),
             'PEPPOL-EN16931-R061',
             'payment.code',
-            'Inkaso vyžaduje číslo mandátu, ktoré knižnica zatiaľ nepodporuje.',
-            'Direct debit needs a mandate reference, which this library does not support yet.',
+            'Pri inkase doplňte číslo mandátu.',
+            'Direct debit needs a mandate reference, set the field PaymentMeans/PaymentMandate/ID.',
         );
         if ($i->type === DocumentType::Corrected) {
             $this->check(
@@ -262,7 +262,7 @@ final class SlovakValidator implements Validator
             );
             foreach ($line->allowances as $m => $item) {
                 $this->check(
-                    $this->filled($item->reason),
+                    $this->filled($item->reason) || $this->filled($item->reasonCode),
                     $item->charge ? 'BR-44' : 'BR-42',
                     "lines.$n.allowances.$m.reason",
                     'Doplňte dôvod zľavy alebo prirážky.',
@@ -288,7 +288,7 @@ final class SlovakValidator implements Validator
                 'A document discount or surcharge needs a VAT category.',
             );
             $this->check(
-                $this->filled($item->reason),
+                $this->filled($item->reason) || $this->filled($item->reasonCode),
                 $item->charge ? 'BR-38' : 'BR-33',
                 "allowances.$n.reason",
                 'Doplňte dôvod zľavy alebo prirážky.',
@@ -320,6 +320,9 @@ final class SlovakValidator implements Validator
     private function rate(Vat $vat, string $path): void
     {
         $prefix = $vat->category->rulePrefix();
+        if (in_array($vat->category, [VatCategory::CanaryIslands, VatCategory::CeutaAndMelilla, VatCategory::ItalianSplitPayment], true)) {
+            return; // Foreign taxes, checked by the official rules.
+        }
         $taxed = $vat->category === VatCategory::Standard;
         $this->check(
             $taxed === Decimal::of($vat->rate)->isPositive(),
@@ -329,7 +332,7 @@ final class SlovakValidator implements Validator
             $taxed ? 'The VAT rate must be greater than 0.' : 'The VAT rate must be 0 for this category.',
         );
         $this->check(
-            !$vat->category->needsReason() || $this->filled($vat->reason),
+            !$vat->category->needsReason() || $this->filled($vat->reason) || $this->filled($vat->reasonCode),
             "$prefix-10",
             "$path.reason",
             'Doplňte dôvod, prečo sa neúčtuje DPH.',
@@ -339,7 +342,7 @@ final class SlovakValidator implements Validator
 
     private function vatNumbers(Invoice $i, VatCategory $category): void
     {
-        $supplier = $this->filled($i->supplier->icDph);
+        $supplier = $this->filled($i->supplier->icDph) || isset($i->fields['TaxRepresentativeParty/PartyTaxScheme/CompanyID']);
         $customer = $this->filled($i->customer->icDph);
 
         if ($category === VatCategory::OutsideScope) {
@@ -371,8 +374,10 @@ final class SlovakValidator implements Validator
         }
         if ($category === VatCategory::IntraCommunity) {
             $this->check($customer, 'BR-IC-02', 'customer.icDph', 'Chýba IČ DPH odberateľa.', 'The VAT number of the customer is missing.');
-            $this->check($i->deliveryDate !== null, 'BR-IC-11', 'deliveryDate', 'Doplňte dátum dodania.', 'Add the delivery date.');
-            $this->check($this->filled($i->deliveryCountry), 'BR-IC-12', 'deliveryCountry', 'Doplňte krajinu dodania.', 'Add the delivery country.');
+            $period = isset($i->fields['InvoicePeriod/StartDate']) || isset($i->fields['InvoicePeriod/EndDate']);
+            $this->check($i->deliveryDate !== null || $period, 'BR-IC-11', 'deliveryDate', 'Doplňte dátum dodania.', 'Add the delivery date.');
+            $country = $i->deliveryCountry ?? $i->fields['Delivery/DeliveryLocation/Address/Country/IdentificationCode'] ?? null;
+            $this->check($this->filled($country), 'BR-IC-12', 'deliveryCountry', 'Doplňte krajinu dodania.', 'Add the delivery country.');
         }
     }
 

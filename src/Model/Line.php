@@ -12,11 +12,14 @@ final class Line
     public readonly string $quantity;
     public readonly string $price;
     public readonly string $baseQuantity;
+    /** @var array<string, string> */
+    public readonly array $fields;
 
     /**
      * @param int|float|string      $price        net price per $baseQuantity units
      * @param string                $unit         UN/ECE code: C62 piece, HUR hour, KGM kilogram
      * @param list<AllowanceCharge> $allowances
+     * @param array<string, string> $fields       see {@see Fields}, for example Item/SellersItemIdentification/ID
      */
     public function __construct(
         public readonly string $name,
@@ -28,7 +31,9 @@ final class Line
         public readonly array $allowances = [],
         int|float|string $baseQuantity = 1,
         public readonly ?string $id = null,
+        array $fields = [],
     ) {
+        $this->fields = Fields::normalize($fields);
         $this->quantity = Decimal::plain($quantity);
         $this->price = Decimal::plain($price);
         $this->baseQuantity = Decimal::plain($baseQuantity);

@@ -28,8 +28,8 @@ final class AdruvoEInvoiceBundle extends AbstractBundle
         $definition->rootNode()->children()
             ->arrayNode('sapi')->children()
                 ->scalarNode('url')->isRequired()->end()
-                ->scalarNode('client_id')->isRequired()->end()
-                ->scalarNode('client_secret')->isRequired()->end()
+                ->scalarNode('client_id')->defaultValue('')->end()
+                ->scalarNode('client_secret')->defaultValue('')->end()
             ->end()->end()
         ->end();
     }

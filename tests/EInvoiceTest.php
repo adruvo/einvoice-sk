@@ -8,6 +8,7 @@ use Adruvo\EInvoice\EInvoice;
 use Adruvo\EInvoice\Exception\InvalidInvoice;
 use Adruvo\EInvoice\Exception\InvalidJson;
 use Adruvo\EInvoice\Exception\InvalidXml;
+use Adruvo\EInvoice\Json\JsonCodec;
 use Adruvo\EInvoice\Model\Address;
 use Adruvo\EInvoice\Model\AllowanceCharge;
 use Adruvo\EInvoice\Model\DocumentType;
@@ -88,14 +89,94 @@ final class EInvoiceTest extends TestCase
         if ($xsd === false) {
             self::markTestSkipped('UBL_XSD is not set.');
         }
+        self::assertMatchesSchema($xsd, $builder->toXml());
+    }
+
+    private static function assertMatchesSchema(string $xsd, string $xml): void
+    {
         $dom = new \DOMDocument();
-        $dom->loadXML($builder->toXml());
+        $dom->loadXML($xml);
         $name = $dom->documentElement?->localName;
         libxml_use_internal_errors(true);
         $valid = $dom->schemaValidate("$xsd/maindoc/UBL-$name-2.1.xsd");
         $errors = array_map(static fn(\LibXMLError $e): string => trim($e->message), libxml_get_errors());
         libxml_clear_errors();
         self::assertTrue($valid, implode("\n", $errors));
+    }
+
+    /** Every field of the official structure can be written, matches the schema and survives an import. */
+    #[DataProvider('documentTypes')]
+    public function testAllOfficialFields(DocumentType $type, string $root): void
+    {
+        /** @var array<string, array<string, mixed>> $trees */
+        $trees = require __DIR__ . '/../src/Ubl/fields.php';
+        $paths = [];
+        $collect = static function (array $tree, string $prefix) use (&$collect, &$paths): void {
+            foreach ($tree as $name => $children) {
+                if (!str_starts_with($name, '@') && !array_filter(array_keys($children), static fn(string $k): bool => $k[0] !== '@')) {
+                    $paths[] = $prefix . $name;
+                }
+                $collect($children, $prefix . $name . '/');
+            }
+        };
+        $collect($trees[$root], '');
+
+        $builder = self::invoice()->type($type)->addAllowance(AllowanceCharge::discount(1, 'Zľava', Vat::rate(23)));
+        $skipped = [];
+        foreach ($paths as $path) {
+            $value = match (true) {
+                str_ends_with($path, 'Date') => '2027-01-31',
+                str_ends_with($path, 'ChargeIndicator') => 'false',
+                preg_match('/(Amount|Quantity|Numeric|Percent)$/', $path) === 1 => '2',
+                str_ends_with($path, 'EmbeddedDocumentBinaryObject') => '', // EInvoice::attach()
+                default => 'X1',
+            };
+            $next = (clone $builder)->field($path, $value);
+            try {
+                (new UblWriter())->write($next->build());
+                $builder = $next;
+            } catch (\InvalidArgumentException $e) {
+                $skipped[] = $path;
+                self::assertMatchesRegularExpression('/already set|calculated|totals/', $e->getMessage());
+            }
+        }
+        self::assertGreaterThan(70, count($paths) - count($skipped));
+
+        $xml = (new UblWriter())->write($builder->build());
+        $imported = EInvoice::fromXml($xml);
+        self::assertSame([], $imported->differences);
+        self::assertSame($xml, (new UblWriter())->write($imported->invoice));
+        self::assertEquals($imported->invoice, EInvoice::fromJson((new JsonCodec())->encode($imported->invoice)));
+        $xsd = getenv('UBL_XSD');
+        if ($xsd !== false) {
+            self::assertMatchesSchema($xsd, $xml);
+        }
+    }
+
+    /** @return iterable<string, array{DocumentType, string}> */
+    public static function documentTypes(): iterable
+    {
+        yield 'invoice' => [DocumentType::Invoice, 'Invoice'];
+        yield 'credit note' => [DocumentType::CreditNote, 'CreditNote'];
+    }
+
+    #[DataProvider('wrongFields')]
+    public function testWrongFieldIsRejected(string $path): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        self::invoice()->field($path, '1')->toXml();
+    }
+
+    /** @return iterable<array{string}> */
+    public static function wrongFields(): iterable
+    {
+        yield ['Unknown'];
+        yield ['ID'];
+        yield ['Delivery'];
+        yield ['LegalMonetaryTotal/PrepaidAmount'];
+        yield ['AllowanceCharge/Amount'];
+        yield ['InvoiceLine[2]/ID'];
+        yield ['PaymentMeans[9]/PaymentID'];
     }
 
     public function testVatIsRoundedPerRateNotPerLine(): void
@@ -155,11 +236,11 @@ final class EInvoiceTest extends TestCase
     {
         $xml = str_replace(
             ['<cbc:BuyerReference>', '>615.00</cbc:PayableAmount>'],
-            ['<cbc:AccountingCost>4217</cbc:AccountingCost><cbc:BuyerReference>', '>600.00</cbc:PayableAmount>'],
+            ['<cbc:AccountingCostCode>4217</cbc:AccountingCostCode><cbc:BuyerReference>', '>600.00</cbc:PayableAmount>'],
             self::invoice()->toXml(),
         );
         self::assertSame(
-            ['/AccountingCost[1]' => '4217', '/LegalMonetaryTotal[1]/PayableAmount[1]' => '600'],
+            ['/AccountingCostCode[1]' => '4217', '/LegalMonetaryTotal[1]/PayableAmount[1]' => '600'],
             EInvoice::fromXml($xml)->differences,
         );
     }

@@ -12,13 +12,16 @@ final class Invoice
     public readonly string $prepaid;
     public readonly string $rounding;
     public readonly ?string $vatInEur;
+    /** @var array<string, string> */
+    public readonly array $fields;
 
     /**
      * @param list<Line>            $lines
      * @param list<AllowanceCharge> $allowances
      * @param list<Attachment>      $attachments
      * @param list<string>          $precedingInvoices numbers of the corrected invoices
-     * @param int|float|string|null $vatInEur          total VAT in EUR when the currency is not EUR
+     * @param array<string, string> $fields            see {@see Fields}
+     * @param int|float|string|null $vatInEur          total VAT in $vatCurrency when the invoice currency is another one
      */
     public function __construct(
         public readonly string $number,
@@ -43,7 +46,10 @@ final class Invoice
         int|float|string $rounding = 0,
         int|float|string|null $vatInEur = null,
         public readonly array $attachments = [],
+        array $fields = [],
+        public readonly string $vatCurrency = 'EUR',
     ) {
+        $this->fields = Fields::normalize($fields);
         $this->prepaid = Decimal::plain($prepaid);
         $this->rounding = Decimal::plain($rounding);
         $this->vatInEur = $vatInEur === null ? null : Decimal::plain($vatInEur);

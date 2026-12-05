@@ -17,6 +17,7 @@ for set in CEN PEPPOL; do
     java -cp saxon.jar:xmlresolver.jar net.sf.saxon.Transform -s:in -xsl:$set.xsl -o:out-$set
 done
 php "$here/compare.php" "$work"
+php "$here/slovak.php" CEN.sch PEPPOL.sch
 if [ -n "$PEPPOL_RULES" ]; then
     php "$here/official.php" "$work" "$PEPPOL_RULES"
 fi

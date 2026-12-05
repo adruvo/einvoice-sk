@@ -6,7 +6,6 @@ namespace Adruvo\EInvoice\Ubl;
 
 use Adruvo\EInvoice\Decimal;
 use Adruvo\EInvoice\Model\AllowanceCharge;
-use Adruvo\EInvoice\Model\DocumentType;
 use Adruvo\EInvoice\Model\Invoice;
 use Adruvo\EInvoice\Model\Line;
 use Adruvo\EInvoice\Model\Party;
@@ -18,7 +17,7 @@ final class UblWriter
 {
     public function write(Invoice $invoice): string
     {
-        $credit = $invoice->type === DocumentType::CreditNote;
+        $credit = $invoice->type->isCreditNote();
         $dom = new \DOMDocument('1.0', 'UTF-8');
         $dom->formatOutput = true;
         $root = $dom->createElementNS($credit ? Ns::CREDIT_NOTE : Ns::INVOICE, $credit ? 'CreditNote' : 'Invoice');
@@ -37,6 +36,16 @@ final class UblWriter
         $this->totals($root, $invoice);
         foreach ($invoice->lines as $index => $line) {
             $this->line($root, $line, (string) ($index + 1), $invoice->currency, $credit);
+        }
+
+        $fields = new FieldWriter($root);
+        foreach ($invoice->fields as $path => $value) {
+            $fields->set($path, $value);
+        }
+        foreach ($invoice->lines as $index => $line) {
+            foreach ($line->fields as $path => $value) {
+                $fields->set(sprintf('%sLine[%d]/%s', $root->localName, $index + 1, $path), $value);
+            }
         }
 
         return (string) $dom->saveXML();
@@ -59,7 +68,7 @@ final class UblWriter
             $this->date($root, 'TaxPointDate', $invoice->taxPointDate);
         }
         $this->text($root, 'DocumentCurrencyCode', $invoice->currency);
-        $this->text($root, 'TaxCurrencyCode', $invoice->vatInEur === null ? null : 'EUR');
+        $this->text($root, 'TaxCurrencyCode', $invoice->vatInEur === null ? null : $invoice->vatCurrency);
         $this->text($root, 'BuyerReference', $invoice->buyerReference);
         if (($invoice->orderReference ?? '') !== '') {
             $this->text($this->node($root, 'OrderReference'), 'ID', $invoice->orderReference);
@@ -158,7 +167,7 @@ final class UblWriter
             $this->vat($node, 'TaxCategory', $subtotal->vat, true);
         }
         if ($invoice->vatInEur !== null) {
-            $this->amount($this->node($root, 'TaxTotal'), 'TaxAmount', $invoice->vatInEur, 'EUR');
+            $this->amount($this->node($root, 'TaxTotal'), 'TaxAmount', $invoice->vatInEur, $invoice->vatCurrency);
         }
 
         $sum = $this->node($root, 'LegalMonetaryTotal');
@@ -187,7 +196,7 @@ final class UblWriter
         $this->text($node, $quantity, $line->quantity, ['unitCode' => $line->unit]);
         $this->amount($node, 'LineExtensionAmount', $line->netAmount(), $currency);
         foreach ($line->allowances as $item) {
-            $this->allowance($node, new AllowanceCharge($item->charge, $item->amount, $item->reason), $currency);
+            $this->allowance($node, new AllowanceCharge($item->charge, $item->amount, $item->reason, null, $item->reasonCode), $currency);
         }
 
         $item = $this->node($node, 'Item');
@@ -206,6 +215,7 @@ final class UblWriter
     {
         $node = $this->node($parent, 'AllowanceCharge');
         $this->text($node, 'ChargeIndicator', $item->charge ? 'true' : 'false');
+        $this->text($node, 'AllowanceChargeReasonCode', $item->reasonCode);
         $this->text($node, 'AllowanceChargeReason', $item->reason);
         $this->amount($node, 'Amount', $item->amount, $currency);
         if ($item->vat !== null) {
@@ -218,6 +228,7 @@ final class UblWriter
         $node = $this->node($parent, $name);
         $this->text($node, 'ID', $vat->category->value);
         $this->text($node, 'Percent', $vat->category === VatCategory::OutsideScope ? null : $vat->rate);
+        $this->text($node, 'TaxExemptionReasonCode', $withReason ? $vat->reasonCode : null);
         $this->text($node, 'TaxExemptionReason', $withReason ? $vat->reason : null);
         $this->text($this->node($node, 'TaxScheme'), 'ID', 'VAT');
     }

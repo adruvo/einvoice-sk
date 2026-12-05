@@ -35,12 +35,14 @@ $xml = $invoice->toXml();
 
 - **Invoices, credit notes, corrected and prepayment invoices** with exact decimal totals.
 - **Readable errors** in Slovak and English, with the official rule number and the place of the problem.
-- **XML import.** `EInvoice::fromXml($xml)->differences` lists everything the library does not keep and every total that does not match.
+- **Every Peppol field.** The common ones have methods, all others work by their [official path](https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/tree/): `->field('ContractDocumentReference/ID', 'Z-12')`. For an item use `addItem(..., fields: ['Item/SellersItemIdentification/ID' => 'SKU-1'])`.
+- **XML import without losses.** `EInvoice::fromXml($xml)->differences` lists totals that do not match and anything outside Peppol.
 - **JSON.** `toJson()` and `EInvoice::fromJson()`.
 - **Sending and receiving** through any provider (digitálny poštár) that supports [SAPI-SK](https://www.sapi-sk.sk).
 - **Attachments.** `->attach(Attachment::fromFile('report.pdf'))`.
 - **Recipient check.** `(new ParticipantLookup())->canReceive($customer)` asks the Peppol network, no account needed.
 - **Slovak units.** `ks`, `hod` or `m2` become the official codes.
+- **Tests without a provider.** `FakeProvider` answers like a real one, in memory.
 - **Laravel and Symfony** packages.
 
 Requires PHP 8.2+ with ext-dom and ext-xmlreader. The only dependency is `brick/math`.
@@ -56,6 +58,17 @@ foreach ($sapi->inbox('0245:2020000004') as $document) {
     // store it, then:
     $sapi->acknowledge('0245:2020000004', $document->id);
 }
+```
+
+For more companies use one client and switch the account: `$sapi->withAccount($clientId, $clientSecret)->send($invoice)`. It works the same in Laravel and Symfony.
+
+In your tests replace the provider:
+
+```php
+$sapi = new SapiClient('https://fake.test', 'id', 'secret', $provider = new FakeProvider());
+$sapi->send($invoice->build());
+$provider->sent[0]; // XML
+// Laravel: $this->app->instance(Transport::class, $provider);
 ```
 
 When there is no response, or the provider marks an error as retryable, the client repeats the request with the same idempotency key.
@@ -90,6 +103,8 @@ $validator = new OfficialValidator('var/peppol-rules');
 $validator->validate($invoice->build());
 $validator->validateXml($xml); // any UBL invoice
 ```
+
+Errors are in Slovak too, except the national rules of other countries.
 
 On every change, CI checks that it reports the same rules as the reference processor (Saxon) for a set of correct and wrong invoices.
 
