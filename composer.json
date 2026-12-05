@@ -1,6 +1,6 @@
 {
     "name": "adruvo/einvoice-sk",
-    "description": "Slovak e-invoices (eFaktúra 2027) in PHP: create, validate and import Peppol BIS Billing 3.0 XML.",
+    "description": "Slovak e-invoices (eFaktúra 2027) in PHP: create, validate, import and send Peppol BIS Billing 3.0.",
     "type": "library",
     "license": "MIT",
     "homepage": "https://efaktura.adruvo.eu",

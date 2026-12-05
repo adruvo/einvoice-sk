@@ -145,7 +145,7 @@ Oba pridajú príkaz `einvoice:validate faktura.xml` a služby `SapiClient` a `V
 ## Obmedzenia
 
 - Vstavaná kontrola funguje hneď po inštalácii a chyby vysvetlí zrozumiteľne. Pokrýva najčastejšie pravidlá. Na všetky oficiálne pravidlá pridajte voliteľný `OfficialValidator`, ktorý spustí obe kontroly.
-- SAPI-SK klient vychádza zo zverejnenej špecifikácie. Odosielanie aj príjem boli vyskúšané v sandboxoch eFaktúra.sk a ePošťáka, nie v ostrej prevádzke.
+- SAPI-SK klient vychádza zo zverejnenej špecifikácie. Odosielanie aj príjem boli vyskúšané v sandboxoch eFaktúra.sk a ePošťáka, nie v ostrej prevádzke. Stav doručenia pri eFakturuj a registrácia webhookov pri eFaktúra.sk sú napísané podľa ich dokumentácie a naživo zatiaľ vyskúšané neboli.
 - Toto nie je daňové poradenstvo.
 
 Licencia: MIT.
