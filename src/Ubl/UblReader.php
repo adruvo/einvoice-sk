@@ -26,11 +26,15 @@ final class UblReader
         $root = $this->load($xml);
         try {
             $this->sort($root);
-            $written = $this->load((new UblWriter())->write($this->invoice($root)));
+            $invoice = $this->invoice($root);
+            $written = $this->load((new UblWriter())->write($invoice));
             $this->sort($written);
             [$fields, $lineFields, $differences] = $this->others($root, $written);
+            if ($fields !== [] || $lineFields !== []) {
+                $invoice = $this->invoice($root, $fields, $lineFields);
+            }
 
-            return new ImportedInvoice($this->invoice($root, $fields, $lineFields), $differences);
+            return new ImportedInvoice($invoice, $differences);
         } catch (\InvalidArgumentException $e) {
             throw new InvalidXml($e->getMessage(), 0, $e);
         }
