@@ -135,7 +135,7 @@ final class SapiClient
     private function call(string $method, string $path, string $participant, ?array $body = null, array $headers = []): array
     {
         $headers['X-Peppol-Participant-Id'] = $participant;
-        $token = $this->token();
+        $token = $this->accessToken();
         try {
             return $this->request($method, $path, $body, $headers + ['Authorization' => 'Bearer ' . $token]);
         } catch (SapiException $e) {
@@ -144,11 +144,12 @@ final class SapiClient
             }
             $this->tokens->forget($this->tokenKey()); // Revoked early: sign in again, once.
 
-            return $this->request($method, $path, $body, $headers + ['Authorization' => 'Bearer ' . $this->token()]);
+            return $this->request($method, $path, $body, $headers + ['Authorization' => 'Bearer ' . $this->accessToken()]);
         }
     }
 
-    private function token(): string
+    /** Token for other interfaces of the same provider. */
+    public function accessToken(): string
     {
         $token = $this->tokens->get($this->tokenKey());
         if ($token === null) {

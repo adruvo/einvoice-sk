@@ -8,7 +8,7 @@ Slovenské eFaktúry 2027 v PHP. Vytvorte, skontrolujte, načítajte a odošlite
 composer require adruvo/einvoice-sk
 ```
 
-> **Stav: 0.2.** API sa do verzie 1.0 ešte môže zmeniť.
+> **Stav: 0.3.** API sa do verzie 1.0 ešte môže zmeniť.
 
 ```php
 use Adruvo\EInvoice\EInvoice;
@@ -41,7 +41,8 @@ $xml = $faktura->toXml();
 - **Prílohy.** `->attach(Attachment::fromFile('vykaz.pdf'))`.
 - **Overenie príjemcu.** `(new ParticipantLookup())->canReceive($odberatel)` sa opýta priamo siete Peppol, bez účtu.
 - **Slovenské jednotky.** `ks`, `hod` či `m2` sa zmenia na oficiálne kódy.
-- **Úplná oficiálna validácia bez Javy**, návod je v [anglickom README](README.md#official-validation-without-java).
+- **Stav doručenia** pri eFaktúra.sk a ePošťákovi, návod je v [anglickom README](README.md#delivery-status).
+- **Úplná oficiálna validácia bez Javy** podľa pravidiel Peppol 3.1.0, návod je v [anglickom README](README.md#official-validation-without-java).
 - **Balíčky pre Laravel a Symfony** (v `integrations/`, zatiaľ nie sú na Packagiste).
 
 Vyžaduje PHP 8.2+ s ext-dom a ext-xmlreader. Jediná závislosť je `brick/math`.
@@ -52,7 +53,7 @@ Odosielanie a nastavenie Laravelu a Symfony nájdete v [anglickom README](README
 
 ## Obmedzenia
 
-- Vstavaná kontrola pokrýva najčastejšie pravidlá Peppolu, EN 16931 a SR. **Nie je to úplná oficiálna validácia**, na tú použite `OfficialValidator`. Ten zatiaľ používa vydanie 3.0.22, nie 3.1.0 povinné od 22. 2. 2027.
+- Vstavaná kontrola pokrýva najčastejšie pravidlá Peppolu, EN 16931 a SR. **Nie je to úplná oficiálna validácia**, na tú použite `OfficialValidator`.
 - SAPI-SK klient vychádza zo zverejnenej špecifikácie. Odosielanie aj príjem boli vyskúšané v sandboxe eFaktúra.sk a odosielanie v sandboxe ePošťáka, nie v ostrej prevádzke.
 - Toto nie je daňové poradenstvo.
 

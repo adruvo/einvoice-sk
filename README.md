@@ -8,7 +8,7 @@ Slovak e-invoices (eFaktúra 2027) in PHP. Create, check, import and send Peppol
 composer require adruvo/einvoice-sk
 ```
 
-> **Status: 0.2.** The API may change before 1.0.
+> **Status: 0.3.** The API may change before 1.0.
 
 ```php
 use Adruvo\EInvoice\EInvoice;
@@ -60,13 +60,27 @@ foreach ($sapi->inbox('0245:2020000004') as $document) {
 
 When there is no response, or the provider marks an error as retryable, the client repeats the request with the same idempotency key.
 
+## Delivery status
+
+SAPI-SK only confirms that the provider took the document. The delivery status comes from the interface of each provider:
+
+```php
+$id = $sapi->send($invoice->build());
+
+$check = new EfakturaStatus($apiKey, $organizationId);               // eFaktúra.sk
+$check = new EpostakStatus($sapi, 'https://dev.epostak.sk/api/v1');  // ePošťák
+$check->check($id)->state; // Pending, Delivered or Failed
+```
+
+For another provider implement `StatusCheck`.
+
 ## Official validation without Java
 
-`OfficialValidator` runs the official Peppol rules in pure PHP (8.3+):
+`OfficialValidator` runs the official Peppol rules, release 3.1.0 with the Slovak rules, in pure PHP (8.3+):
 
 ```sh
-composer require intragile/php-einvoicing
-vendor/bin/einvoicing-rules install peppol --dir=var/peppol-rules
+composer require intragile/php-einvoicing:~1.3.0
+vendor/bin/einvoice-rules var/peppol-rules
 ```
 
 ```php
@@ -75,7 +89,7 @@ $validator->validate($invoice->build());
 $validator->validateXml($xml); // any UBL invoice
 ```
 
-The installer currently provides Peppol release 3.0.22. Release 3.1.0, which adds the Slovak rules and is mandatory from 22 February 2027, is not available there yet. The built-in check covers the Slovak rules.
+On every change, CI checks that it reports the same rules as the reference processor (Saxon) for a set of correct and wrong invoices.
 
 ## Laravel and Symfony
 

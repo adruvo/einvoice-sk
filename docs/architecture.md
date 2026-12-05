@@ -27,9 +27,10 @@
 | Recipient lookup | Peppol SML 1.3.0, SMP 1.4.0, Policy for use of identifiers 4.4.0 |
 | DNS zones of the lookup | [phoss SMP, SML change 2026](https://github.com/phax/phoss-smp/discussions/445), verified by live queries |
 | Retries and idempotency | [SAPI-SK 1.0](https://www.sapi-sk.sk/openapi.json) |
+| Delivery status | [eFaktúra.sk OpenAPI](https://api.efaktura.sk/v1/agent/openapi.yaml), [ePošťák SAPI guide](https://epostak.sk/api/docs/sapi) |
 | Attachment types, unit codes | Peppol BIS Billing 3.0 code lists MimeCode and UNECERec20 |
 | Checksum of the Slovak VAT number (warning only) | UID-Konstruktionsregeln, Austrian Ministry of Finance, November 2020 |
 
 ## Open
 
-- Online validator, delivery status, Peppol 3.1.0 in `OfficialValidator`, split repositories for the two integrations.
+- Online validator, webhooks, split repositories for the two integrations.
