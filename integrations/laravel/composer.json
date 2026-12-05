@@ -6,12 +6,11 @@
     "keywords": ["laravel", "efaktura", "e-invoice", "peppol", "slovakia"],
     "require": {
         "php": "^8.2",
-        "adruvo/einvoice-sk": "^0.2",
+        "adruvo/einvoice-sk": "^0.3",
         "illuminate/console": "^10.0 || ^11.0 || ^12.0 || ^13.0",
         "illuminate/support": "^10.0 || ^11.0 || ^12.0 || ^13.0"
     },
     "require-dev": {"orchestra/testbench": "^8.0 || ^9.0 || ^10.0 || ^11.0", "phpunit/phpunit": "^10.5 || ^11.0 || ^12.0"},
-    "repositories": [{"type": "path", "url": "../..", "options": {"versions": {"adruvo/einvoice-sk": "0.2.0"}}}],
     "autoload": {"psr-4": {"Adruvo\\EInvoice\\Laravel\\": "src/"}},
     "autoload-dev": {"psr-4": {"Adruvo\\EInvoice\\Laravel\\Tests\\": "tests/"}},
     "extra": {"laravel": {"providers": ["Adruvo\\EInvoice\\Laravel\\EInvoiceServiceProvider"]}}

@@ -46,6 +46,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
         with: {php-version: '${{ matrix.php }}', coverage: none}
+      - run: composer config repositories.core '{"type":"path","url":"../..","options":{"versions":{"adruvo/einvoice-sk":"0.3.99"}}}'
       - run: composer update --no-interaction
       - run: vendor/bin/phpunit --bootstrap vendor/autoload.php tests
   conformance:
