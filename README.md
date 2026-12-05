@@ -95,11 +95,14 @@ On every change, CI checks that it reports the same rules as the reference proce
 
 ## Laravel and Symfony
 
-These two packages are in `integrations/` and not on Packagist yet.
+```sh
+composer require adruvo/einvoice-sk-laravel
+composer require adruvo/einvoice-sk-bundle # Symfony
+```
 
-`adruvo/einvoice-sk-laravel` is discovered automatically. Set `EINVOICE_SAPI_URL`, `EINVOICE_SAPI_CLIENT_ID` and `EINVOICE_SAPI_CLIENT_SECRET`.
+The Laravel package is discovered automatically. Set `EINVOICE_SAPI_URL`, `EINVOICE_SAPI_CLIENT_ID` and `EINVOICE_SAPI_CLIENT_SECRET`.
 
-`adruvo/einvoice-sk-bundle` is configured in `config/packages/einvoice.yaml`:
+The Symfony bundle is configured in `config/packages/einvoice.yaml`:
 
 ```yaml
 einvoice:

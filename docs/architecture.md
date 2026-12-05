@@ -31,7 +31,3 @@
 | Attachment types, unit codes | Peppol BIS Billing 3.0 code lists MimeCode and UNECERec20 |
 | Checksum of the IBAN (warning only) | ISO 13616-1, MOD 97-10 from ISO/IEC 7064 |
 | Checksum of the Slovak VAT number (warning only) | UID-Konstruktionsregeln, Austrian Ministry of Finance, November 2020 |
-
-## Open
-
-- The Laravel and Symfony packages are not on Packagist yet.

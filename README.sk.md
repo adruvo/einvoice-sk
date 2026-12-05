@@ -43,7 +43,7 @@ $xml = $faktura->toXml();
 - **Slovenské jednotky.** `ks`, `hod` či `m2` sa zmenia na oficiálne kódy.
 - **Stav doručenia** a overenie webhookov pri eFaktúra.sk a ePošťákovi, návod je v [anglickom README](README.md#delivery-status).
 - **Úplná oficiálna validácia bez Javy** podľa pravidiel Peppol 3.1.0, návod je v [anglickom README](README.md#official-validation-without-java).
-- **Balíčky pre Laravel a Symfony** (v `integrations/`, zatiaľ nie sú na Packagiste).
+- **Balíčky pre Laravel a Symfony:** `composer require adruvo/einvoice-sk-laravel` alebo `composer require adruvo/einvoice-sk-bundle`.
 
 Vyžaduje PHP 8.2+ s ext-dom a ext-xmlreader. Jediná závislosť je `brick/math`.
 
