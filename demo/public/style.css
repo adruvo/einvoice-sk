@@ -117,7 +117,7 @@ dd { margin: 0; text-align: right; overflow-wrap: anywhere; font-variant-numeric
 pre { max-height: 22rem; margin: 0; padding: 1rem; overflow: auto; border-radius: 1rem; background: var(--soft); font: .8125rem/1.6 ui-monospace, "Cascadia Code", Consolas, monospace; tab-size: 4; }
 .empty { color: var(--muted); }
 .actions:not(:has(> :not([hidden]))) { display: none; }
-.actions { display: flex; gap: .625rem; margin-top: 1.25rem; }
+.actions { display: flex; flex-wrap: wrap; gap: .625rem; margin-top: 1.25rem; }
 
 .bar { display: none; }
 footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 1.5rem; padding-block: 2rem 2.5rem; color: var(--muted); font-size: .875rem; }

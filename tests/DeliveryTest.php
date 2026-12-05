@@ -9,6 +9,7 @@ use Adruvo\EInvoice\Accounts\EfakturaAccounts;
 use Adruvo\EInvoice\Accounts\EpostakAccounts;
 use Adruvo\EInvoice\Delivery\DeliveryState;
 use Adruvo\EInvoice\Delivery\EfakturaStatus;
+use Adruvo\EInvoice\Delivery\EfakturujStatus;
 use Adruvo\EInvoice\Delivery\EpostakStatus;
 use Adruvo\EInvoice\Delivery\Webhook;
 use Adruvo\EInvoice\Model\Address;
@@ -114,5 +115,35 @@ final class DeliveryTest extends TestCase implements Transport
         self::assertSame('https://dev.epostak.sk/api/v1/consent-offers', $this->urls[2]);
         $this->expectException(SapiException::class);
         $accounts->invite('2020000004', false);
+    }
+
+    public function testEfakturuj(): void
+    {
+        $sapi = new SapiClient('https://api.efakturuj.sk/sapi', 'id', 'secret', $this);
+        $check = new EfakturujStatus($sapi, '0245:2020000004', $this);
+        $this->responses = [
+            '{"access_token":"t","expires_in":900}',
+            '{"status":"SENT"}',
+            '{"status":"FAILED","errorMessage":"queue_unavailable"}',
+            '{"status":"PROCESSING"}',
+        ];
+        self::assertSame(DeliveryState::Delivered, $check->check('doc')->state);
+        self::assertSame('queue_unavailable', $check->check('doc')->error);
+        self::assertSame(DeliveryState::Pending, $check->check('doc')->state);
+        self::assertSame('https://api.efakturuj.sk/sapi/document/status/doc', $this->urls[1]);
+    }
+
+    public function testRegisterWebhook(): void
+    {
+        $sapi = new SapiClient('https://dev.epostak.sk/sapi/v1', 'id', 'secret', $this);
+        $this->responses = ['{"data":{"secret":"a"}}', '{"access_token":"t","expires_in":900}', '{"secret":"b"}', '{}'];
+        $epostak = new EpostakStatus($sapi, 'https://dev.epostak.sk/api/v1', 'firm', $this);
+
+        self::assertSame('a', (new EfakturaStatus('key', 'org', $this))->registerWebhook('https://a.example', ['peppol.document.delivered']));
+        self::assertSame('b', $epostak->registerWebhook('https://a.example', ['document.delivered']));
+        self::assertSame('{"url":"https:\\/\\/a.example","events":["document.delivered"]}', $this->body);
+        self::assertSame('https://api.efaktura.sk/v1/agent/webhooks', $this->urls[0]);
+        $this->expectException(SapiException::class);
+        $epostak->registerWebhook('https://a.example', []);
     }
 }

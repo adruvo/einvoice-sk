@@ -21,7 +21,7 @@ function element(tag, text, parent) {
 // Until the new result comes, the old one must not be downloaded or copied.
 function busy(on) {
     result.ariaBusy = bar.ariaBusy = String(on);
-    $('#copy').disabled = on;
+    $('#copy').disabled = $('#view').disabled = on;
     $('#download').disabled = on || !last.create?.xml;
 }
 
@@ -101,6 +101,7 @@ const current = () => tabs.find((tab) => tab.getAttribute('aria-selected') === '
 function buttons() {
     $('#copy').hidden = !$('pre', panel(current()))?.textContent;
     $('#download').hidden = mode === 'check';
+    $('#view').hidden = !last[mode]?.html;
 }
 
 function select(chosen) {
@@ -155,6 +156,14 @@ function open(next) {
     else wait();
 }
 $$('[data-mode]').forEach((button) => button.addEventListener('click', () => open(button.dataset.mode)));
+
+$('#view').addEventListener('click', () => {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([last[mode].html], { type: 'text/html;charset=utf-8' }));
+    link.target = '_blank';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+});
 
 // Invoice form
 

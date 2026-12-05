@@ -83,12 +83,13 @@ $id = $sapi->send($invoice->build());
 
 $check = new EfakturaStatus($apiKey, $organizationId);               // eFaktúra.sk
 $check = new EpostakStatus($sapi, 'https://dev.epostak.sk/api/v1');  // ePošťák
+$check = new EfakturujStatus($sapi, '0245:2020000004');               // eFakturuj
 $check->check($id)->state; // Pending, Delivered or Failed
 ```
 
 For another provider implement `StatusCheck`.
 
-Both providers can also call you. `Webhook::isValid($body, $signature, $timestamp, $secret)` checks that the call is really theirs.
+eFaktúra.sk and ePošťák can also call you: `$check->registerWebhook($url, $events)` returns the secret and `Webhook::isValid($body, $signature, $timestamp, $secret)` checks that the call is really theirs.
 
 ## Companies of your customers
 

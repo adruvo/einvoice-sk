@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Adruvo\EInvoice\EInvoice;
 use Adruvo\EInvoice\Exception\InvalidInvoice;
 use Adruvo\EInvoice\Exception\InvalidXml;
+use Adruvo\EInvoice\Html\HtmlWriter;
 use Adruvo\EInvoice\Model\Address;
 use Adruvo\EInvoice\Model\Invoice;
 use Adruvo\EInvoice\Model\Party;
@@ -205,6 +206,7 @@ function create(array $post, array $t, string $lang): never
     $checked = (new OfficialValidator(__DIR__ . '/../var/rules'))->validate($invoice);
     if ($checked->isValid()) {
         $more['xml'] = (new UblWriter())->write($invoice);
+        $more['html'] = (new HtmlWriter($lang))->write($invoice);
     }
     result($checked->violations, $more + summary($invoice, $t), $t, $lang);
 }
@@ -228,6 +230,9 @@ function check(string $xml, array $t, string $lang): never
         // The sum written in the document, even when it is wrong.
         $payable = $import->differences['/LegalMonetaryTotal[1]/PayableAmount[1]'] ?? $import->invoice->totals()->payable;
         $more += summary($import->invoice, $t, $payable);
+        if ($import->isLossless()) { // Otherwise the page could show other sums than the document.
+            $more['html'] = (new HtmlWriter($lang))->write($import->invoice);
+        }
         foreach ((new SlovakValidator())->validate($import->invoice)->violations as $violation) {
             $own[$violation->rule] = $violation;
         }

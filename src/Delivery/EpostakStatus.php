@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Adruvo\EInvoice\Delivery;
 
 use Adruvo\EInvoice\Sapi\SapiClient;
+use Adruvo\EInvoice\Sapi\SapiException;
 use Adruvo\EInvoice\Sapi\StreamTransport;
 use Adruvo\EInvoice\Sapi\Transport;
 
@@ -28,12 +29,7 @@ final class EpostakStatus implements StatusCheck
 
     public function check(string $documentId): DeliveryStatus
     {
-        $headers = ['Authorization' => 'Bearer ' . $this->sapi->accessToken()];
-        if ($this->firmId !== null) {
-            $headers['X-Firm-Id'] = $this->firmId;
-        }
-        $url = rtrim($this->baseUrl, '/') . '/documents/' . rawurlencode($documentId) . '/status';
-        $data = JsonReader::get($this->transport, $url, $headers);
+        $data = $this->call('GET', '/documents/' . rawurlencode($documentId) . '/status');
         $status = is_string($data['status'] ?? null) ? $data['status'] : '';
         $failure = is_array($data['deliveryFailure'] ?? null) ? $data['deliveryFailure'] : [];
 
@@ -42,5 +38,32 @@ final class EpostakStatus implements StatusCheck
             is_string($data['deliveredAt'] ?? null) => DeliveryState::Delivered,
             default => DeliveryState::Pending,
         }, $status, is_string($failure['code'] ?? null) ? $failure['code'] : null);
+    }
+
+    /**
+     * Asks the provider to call your address and returns the secret for {@see Webhook}. It is shown only once.
+     *
+     * @param list<string> $events for example document.delivered
+     */
+    public function registerWebhook(string $url, array $events): string
+    {
+        $data = $this->call('POST', '/webhooks', ['url' => $url, 'events' => $events]);
+
+        return is_string($data['secret'] ?? null) ? $data['secret'] : throw new SapiException('The provider did not return the secret.');
+    }
+
+    /**
+     * @param array<string, mixed>|null $body
+     *
+     * @return array<mixed>
+     */
+    private function call(string $method, string $path, ?array $body = null): array
+    {
+        $headers = ['Authorization' => 'Bearer ' . $this->sapi->accessToken()];
+        if ($this->firmId !== null) {
+            $headers['X-Firm-Id'] = $this->firmId;
+        }
+
+        return JsonReader::request($this->transport, $method, rtrim($this->baseUrl, '/') . $path, $headers, $body);
     }
 }

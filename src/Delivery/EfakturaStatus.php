@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace Adruvo\EInvoice\Delivery;
 
+use Adruvo\EInvoice\Sapi\SapiException;
 use Adruvo\EInvoice\Sapi\StreamTransport;
 use Adruvo\EInvoice\Sapi\Transport;
 
 /** Delivery status at eFaktúra.sk. Test and production differ only in the API key. */
 final class EfakturaStatus implements StatusCheck
 {
-    private const URL = 'https://api.efaktura.sk/v1/agent/peppol/';
+    private const URL = 'https://api.efaktura.sk/v1/agent/';
 
     /** @param string $organizationId the sending company */
     public function __construct(
@@ -37,11 +38,34 @@ final class EfakturaStatus implements StatusCheck
         }, $state, $error);
     }
 
+    /**
+     * Asks the provider to call your address and returns the secret for {@see Webhook}. It is shown only once.
+     * Partners set the address in the portal of the provider instead.
+     *
+     * @param list<string> $events for example peppol.document.delivered
+     */
+    public function registerWebhook(string $url, array $events): string
+    {
+        $data = $this->call('POST', 'webhooks', ['url' => $url, 'events' => $events]);
+
+        return is_string($data['secret'] ?? null) ? $data['secret'] : throw new SapiException('The provider did not return the secret.');
+    }
+
     /** @return array<mixed> */
     private function get(string $path): array
     {
+        return $this->call('GET', 'peppol/' . $path);
+    }
+
+    /**
+     * @param array<string, mixed>|null $body
+     *
+     * @return array<mixed>
+     */
+    private function call(string $method, string $path, ?array $body = null): array
+    {
         $headers = ['X-API-Key' => $this->apiKey, 'X-Organization-Id' => $this->organizationId];
-        $data = JsonReader::get($this->transport, self::URL . $path, $headers)['data'] ?? null;
+        $data = JsonReader::request($this->transport, $method, self::URL . $path, $headers, $body)['data'] ?? null;
 
         return is_array($data) ? $data : [];
     }

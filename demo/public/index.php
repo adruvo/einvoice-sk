@@ -2,11 +2,14 @@
 
 declare(strict_types=1);
 
+use Adruvo\EInvoice\Html\HtmlWriter;
 use Adruvo\EInvoice\Validation\OfficialValidator;
 
 require __DIR__ . '/../vendor/autoload.php';
 
-header("Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+// The readable invoice opens as a local page with the same policy, so its style is allowed by its hash.
+$style = base64_encode(hash('sha256', HtmlWriter::STYLE, true));
+header("Content-Security-Policy: default-src 'none'; style-src 'self' 'sha256-$style'; script-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: no-referrer');
 
@@ -136,7 +139,7 @@ $units = ['ks', 'hod', 'deň', 'mes', 'kg', 'm', 'm2', 'km', 'l', 'paušál'];
 <div id="items" role="tabpanel" aria-labelledby="tab-items"><p class="fine" hidden><?= $t['okText'] ?></p><ul></ul><dl></dl></div>
 <div id="xml" role="tabpanel" aria-labelledby="tab-xml" hidden><pre tabindex="0" hidden></pre><p class="empty"><?= $t['fix'] ?></p></div>
 <div id="php" role="tabpanel" aria-labelledby="tab-php" hidden><pre tabindex="0"></pre></div>
-<div class="actions"><button type="button" class="main" id="download" disabled><?= $icon('M12 4v12M7 11l5 5 5-5M5 20h14') ?><?= $t['download'] ?></button><button type="button" class="quiet" id="copy" hidden><?= $t['copy'] ?></button></div>
+<div class="actions"><button type="button" class="main" id="download" disabled><?= $icon('M12 4v12M7 11l5 5 5-5M5 20h14') ?><?= $t['download'] ?></button><button type="button" class="quiet" id="view" hidden><?= $t['view'] ?></button><button type="button" class="quiet" id="copy" hidden><?= $t['copy'] ?></button></div>
 </section>
 </main>
 <a class="bar" href="#result"><span></span><strong></strong></a>

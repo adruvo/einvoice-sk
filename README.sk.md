@@ -84,10 +84,11 @@ $id = $sapi->send($faktura->build());
 
 $stav = new EfakturaStatus($apiKey, $organizationId);               // eFaktúra.sk
 $stav = new EpostakStatus($sapi, 'https://dev.epostak.sk/api/v1');  // ePošťák
+$stav = new EfakturujStatus($sapi, '0245:2020000004');              // eFakturuj
 $stav->check($id)->state; // Pending, Delivered alebo Failed
 ```
 
-Pre iného poštára implementujte `StatusCheck`. Ak vám poštár volá sám, pravosť overí `Webhook::isValid($body, $signature, $timestamp, $secret)`.
+Pre iného poštára implementujte `StatusCheck`. eFaktúra.sk a ePošťák vám vedia aj zavolať: `$stav->registerWebhook($url, $udalosti)` vráti tajný kľúč a pravosť volania overí `Webhook::isValid($body, $signature, $timestamp, $secret)`.
 
 ## Firmy vašich zákazníkov
 
