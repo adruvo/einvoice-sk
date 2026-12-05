@@ -15,6 +15,5 @@ final class Payment
         public readonly ?string $reference = null,
         public readonly ?string $bic = null,
         public readonly string $code = '30',
-    ) {
-    }
+    ) {}
 }

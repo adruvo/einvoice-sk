@@ -40,7 +40,7 @@ final class JsonCodec
             $value instanceof \BackedEnum => $value->value,
             is_object($value) => array_filter(
                 array_map($this->normalize(...), get_object_vars($value)),
-                static fn (mixed $item): bool => $item !== null && $item !== [],
+                static fn(mixed $item): bool => $item !== null && $item !== [],
             ),
             is_array($value) => array_map($this->normalize(...), $value),
             default => $value,

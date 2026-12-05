@@ -31,8 +31,7 @@ final class Party
         public readonly ?string $endpoint = null,
         public readonly ?string $endpointScheme = null,
         public readonly ?string $icoScheme = null,
-    ) {
-    }
+    ) {}
 
     public function endpointId(): ?string
     {

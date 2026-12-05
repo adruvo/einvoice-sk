@@ -15,8 +15,7 @@ final class ImportedInvoice
     public function __construct(
         public readonly Invoice $invoice,
         public readonly array $differences,
-    ) {
-    }
+    ) {}
 
     public function isLossless(): bool
     {

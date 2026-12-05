@@ -89,10 +89,7 @@ final class SapiClient
     {
         $page = null;
         do {
-            $query = http_build_query(array_filter([
-                'status' => $onlyNew ? 'RECEIVED' : null,
-                'pageToken' => $page,
-            ]));
+            $query = http_build_query(($onlyNew ? ['status' => 'RECEIVED'] : []) + ($page === null ? [] : ['pageToken' => $page]));
             $response = $this->call('GET', '/document/receive' . ($query === '' ? '' : '?' . $query), $participantId);
             $documents = $response['documents'] ?? [];
             foreach (is_array($documents) ? $documents : [] as $document) {
@@ -179,7 +176,7 @@ final class SapiClient
             return $data;
         }
         $error = is_array($data) && is_array($data['error'] ?? null) ? $data['error'] : [];
-        $text = static fn (string $key): ?string => is_string($error[$key] ?? null) ? $error[$key] : null;
+        $text = static fn(string $key): ?string => is_string($error[$key] ?? null) ? $error[$key] : null;
         $details = is_array($error['details'] ?? null) ? array_values(array_filter($error['details'], 'is_array')) : [];
 
         throw new SapiException(

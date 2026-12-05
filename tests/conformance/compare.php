@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 // Fails when the official Schematron finds a fatal error that this library does not report.
 chdir($argv[1]);
 $missed = 0;

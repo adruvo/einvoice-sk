@@ -45,7 +45,7 @@ final class BundleTest extends TestCase
 
         $command = new CommandTester((new Application($kernel))->find('einvoice:validate'));
         self::assertSame(0, $command->execute(['file' => __DIR__ . '/../../../tests/fixtures/invoice.xml']));
-        self::assertSame("OK", trim($command->getDisplay()));
+        self::assertSame('OK', trim($command->getDisplay()));
         restore_exception_handler();
     }
 }

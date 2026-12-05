@@ -41,9 +41,13 @@ final class Decimal
 
     private static function halfUp(): RoundingMode
     {
-        $name = RoundingMode::class . '::HalfUp';
+        foreach (RoundingMode::cases() as $mode) {
+            if (in_array($mode->name, ['HalfUp', 'HALF_UP'], true)) {
+                return $mode;
+            }
+        }
 
-        return constant(defined($name) ? $name : RoundingMode::class . '::HALF_UP');
+        throw new \LogicException('Unsupported version of brick/math.');
     }
 
     private static function floatToString(float $value): string

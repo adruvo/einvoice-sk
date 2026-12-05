@@ -20,8 +20,7 @@ final class Totals
         public readonly string $withVat,
         public readonly string $payable,
         public readonly array $vat,
-    ) {
-    }
+    ) {}
 
     public static function of(Invoice $invoice): self
     {

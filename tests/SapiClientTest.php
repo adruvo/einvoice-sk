@@ -86,7 +86,7 @@ final class SapiClientTest extends TestCase implements Transport
 
     public function testInboxLoadsAllPages(): void
     {
-        $page = static fn (string $id, string $next): array => [200, (string) json_encode(['documents' => [[
+        $page = static fn(string $id, string $next): array => [200, (string) json_encode(['documents' => [[
             'documentId' => $id, 'senderParticipantId' => 's', 'documentTypeId' => 't', 'creationDateTime' => 'c',
         ]]] + ($next === '' ? [] : ['nextPageToken' => $next]))];
 

@@ -11,6 +11,5 @@ final class Address
         public readonly ?string $city = null,
         public readonly ?string $postalCode = null,
         public readonly string $country = 'SK',
-    ) {
-    }
+    ) {}
 }

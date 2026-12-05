@@ -3,7 +3,15 @@
     "description": "Slovak e-invoices (eFaktúra 2027) in PHP: create, validate and import Peppol BIS Billing 3.0 XML.",
     "type": "library",
     "license": "MIT",
-    "keywords": ["efaktura", "e-invoice", "peppol", "ubl", "en16931", "slovakia", "invoice"],
+    "keywords": [
+        "efaktura",
+        "e-invoice",
+        "peppol",
+        "ubl",
+        "en16931",
+        "slovakia",
+        "invoice"
+    ],
     "require": {
         "php": "^8.2",
         "ext-dom": "*",
@@ -11,11 +19,32 @@
         "brick/math": "^0.12 || ^0.13 || ^0.14 || ^0.15 || ^0.16 || ^0.17 || ^0.18 || ^0.19 || ^0.20 || ^1.0"
     },
     "require-dev": {
+        "friendsofphp/php-cs-fixer": "^3.64",
         "phpstan/phpstan": "^2.0",
+        "phpstan/phpstan-strict-rules": "^2.0",
         "phpunit/phpunit": "^10.5 || ^11.0 || ^12.0"
     },
-    "autoload": {"psr-4": {"Adruvo\\EInvoice\\": "src/"}},
-    "autoload-dev": {"psr-4": {"Adruvo\\EInvoice\\Tests\\": "tests/"}},
-    "scripts": {"test": "phpunit", "analyse": "phpstan analyse"},
-    "config": {"sort-packages": true}
+    "autoload": {
+        "psr-4": {
+            "Adruvo\\EInvoice\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Adruvo\\EInvoice\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "cs": "php-cs-fixer fix",
+        "analyse": "phpstan analyse --memory-limit=1G",
+        "test": "phpunit",
+        "qa": [
+            "php-cs-fixer check --diff",
+            "@analyse",
+            "@test"
+        ]
+    },
+    "config": {
+        "sort-packages": true
+    }
 }

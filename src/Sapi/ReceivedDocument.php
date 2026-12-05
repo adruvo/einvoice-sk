@@ -11,6 +11,5 @@ final class ReceivedDocument
         public readonly string $sender,
         public readonly string $documentType,
         public readonly string $createdAt,
-    ) {
-    }
+    ) {}
 }

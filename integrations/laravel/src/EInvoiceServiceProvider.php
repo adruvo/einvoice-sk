@@ -18,8 +18,8 @@ final class EInvoiceServiceProvider extends ServiceProvider
     {
         $this->mergeConfigFrom(__DIR__ . '/../config/einvoice.php', 'einvoice');
         $this->app->bind(Validator::class, SlovakValidator::class);
-        $this->app->bind(Transport::class, static fn (): Transport => new StreamTransport());
-        $this->app->singleton(SapiClient::class, static fn (Application $app): SapiClient => new SapiClient(
+        $this->app->bind(Transport::class, static fn(): Transport => new StreamTransport());
+        $this->app->singleton(SapiClient::class, static fn(Application $app): SapiClient => new SapiClient(
             (string) config('einvoice.sapi.url'),
             (string) config('einvoice.sapi.client_id'),
             (string) config('einvoice.sapi.client_secret'),

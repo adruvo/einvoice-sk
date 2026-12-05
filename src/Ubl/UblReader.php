@@ -18,9 +18,7 @@ use Adruvo\EInvoice\Model\VatCategory;
 
 final class UblReader
 {
-    public function __construct(private readonly int $maxBytes = 20_000_000)
-    {
-    }
+    public function __construct(private readonly int $maxBytes = 20_000_000) {}
 
     public function read(string $xml): ImportedInvoice
     {
@@ -45,7 +43,7 @@ final class UblReader
             $dom = new \DOMDocument();
             if ($xml === '' || !$dom->loadXML($xml, LIBXML_NONET)) {
                 $error = libxml_get_last_error();
-                throw new InvalidXml('Not well-formed XML: ' . ($error ? trim($error->message) : 'empty document'));
+                throw new InvalidXml('Not well-formed XML: ' . ($error === false ? 'empty document' : trim($error->message)));
             }
         } finally {
             libxml_clear_errors();
@@ -98,7 +96,7 @@ final class UblReader
             supplier: $this->party($root, 'AccountingSupplierParty/Party'),
             customer: $this->party($root, 'AccountingCustomerParty/Party'),
             lines: array_map(
-                fn (\DOMElement $line): Line => $this->line($line, $credit, $reasons),
+                fn(\DOMElement $line): Line => $this->line($line, $credit, $reasons),
                 $this->all($root, $credit ? 'CreditNoteLine' : 'InvoiceLine'),
             ),
             type: $type,
@@ -119,7 +117,7 @@ final class UblReader
             ),
             allowances: $this->allowances($root, $reasons),
             precedingInvoices: array_map(
-                static fn (\DOMElement $id): string => trim($id->textContent),
+                static fn(\DOMElement $id): string => trim($id->textContent),
                 $this->all($root, 'BillingReference/InvoiceDocumentReference/ID'),
             ),
             prepaid: $this->get($root, 'LegalMonetaryTotal/PrepaidAmount') ?? 0,
@@ -161,7 +159,7 @@ final class UblReader
             email: $this->get($node, 'Contact/ElectronicMail'),
             endpoint: $isDic ? null : $value,
             endpointScheme: $isDic ? null : $scheme,
-            icoScheme: $company?->getAttribute('schemeID') ?: null,
+            icoScheme: $company?->hasAttribute('schemeID') === true ? $company->getAttribute('schemeID') : null,
         );
     }
 

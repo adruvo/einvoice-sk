@@ -1,16 +1,18 @@
 <?php
 
+declare(strict_types=1);
+
 // Writes valid and deliberately broken invoices, and the errors this library finds in them.
 require __DIR__ . '/../../vendor/autoload.php';
 
 use Adruvo\EInvoice\EInvoice;
 use Adruvo\EInvoice\Model\Address;
-use Adruvo\EInvoice\Model\Party;
-use Adruvo\EInvoice\Model\Vat;
-use Adruvo\EInvoice\Model\VatCategory;
 use Adruvo\EInvoice\Model\AllowanceCharge as AC;
 use Adruvo\EInvoice\Model\DocumentType as T;
+use Adruvo\EInvoice\Model\Party;
 use Adruvo\EInvoice\Model\Payment;
+use Adruvo\EInvoice\Model\Vat;
+use Adruvo\EInvoice\Model\VatCategory;
 use Adruvo\EInvoice\Ubl\UblWriter;
 use Adruvo\EInvoice\Validation\SlovakValidator;
 
@@ -25,7 +27,7 @@ function b()
 $at = new Address('Ring 1', 'Wien', '1010', 'AT');
 $c = [
     'ok' => b(),
-    'ok-discounts' => b()->addItem('Kniha', 3, '9.99', Vat::rate(5), allowances:[AC::discount('1.50')])->addAllowance(AC::discount(10, 'Z', Vat::rate(23)))->addAllowance(AC::surcharge(5, 'D', Vat::rate(23)))->prepaid(100)->rounding('0.02'),
+    'ok-discounts' => b()->addItem('Kniha', 3, '9.99', Vat::rate(5), allowances: [AC::discount('1.50')])->addAllowance(AC::discount(10, 'Z', Vat::rate(23)))->addAllowance(AC::surcharge(5, 'D', Vat::rate(23)))->prepaid(100)->rounding('0.02'),
     'ok-credit' => b()->type(T::CreditNote)->corrects('9'),
     'ok-reverse' => b()->addItem('S', 1, 1000, Vat::reverseCharge()),
     'ok-czk' => b()->currency('CZK', '4.60'),
@@ -59,17 +61,17 @@ $c = [
     'e-five' => b()->addItem('X', 1, 1, new Vat(VatCategory::Exempt, 5, 'r')),
     'discount-noreason' => b()->addAllowance(AC::discount(1, '', Vat::rate(23))),
     'discount-novat' => b()->addAllowance(AC::discount(1, 'Z')),
-    'line-discount-noreason' => b()->addItem('X', 1, 5, allowances:[AC::discount(1, '')]),
+    'line-discount-noreason' => b()->addItem('X', 1, 5, allowances: [AC::discount(1, '')]),
     'no-endpoint' => b()->customer(p(['dic' => null])),
     'supplier-noid' => b()->supplier(p(['ico' => null, 'icDph' => null])),
     'no-customer-name' => b()->customer(p(['name' => ''])),
     'bad-currency' => b()->currency('EUX', '1'),
     'eur-vat' => b()->currency('EUR', '115'),
-    'bad-unit' => b()->addItem('X', 1, 1, unit:'ks'),
+    'bad-unit' => b()->addItem('X', 1, 1, unit: 'ks'),
     'bad-country' => b()->customer(p(['address' => new Address('a', 'b', 'c', 'XX')])),
     'bad-vat-prefix' => b()->supplier(p(['icDph' => '2020000004'])),
-    'bad-payment-code' => b()->payment(new Payment('SK3112000000198742637541', code:'999')),
-    'debit' => b()->payment(new Payment(code:'59')),
+    'bad-payment-code' => b()->payment(new Payment('SK3112000000198742637541', code: '999')),
+    'debit' => b()->payment(new Payment(code: '59')),
     'bad-scheme' => b()->customer(p(['dic' => null, 'endpoint' => 'x', 'endpointScheme' => '1234'])),
     'czk-novat' => b()->currency('CZK'),
     'zero-qty' => b()->addItem('X', 0, 5),
@@ -83,8 +85,8 @@ chdir($argv[1]);
 $o = [];
 foreach ($c as $k => $x) {
     $i = $x->build();
-    $o[$k] = array_values(array_unique(array_map(fn ($v) => $v->rule,(new SlovakValidator())->validate($i)->errors())));
-    file_put_contents("in/$k.xml",(new UblWriter())->write($i));
+    $o[$k] = array_values(array_unique(array_map(fn($v) => $v->rule, (new SlovakValidator())->validate($i)->errors())));
+    file_put_contents("in/$k.xml", (new UblWriter())->write($i));
 }
-file_put_contents('ours.json',json_encode($o));
+file_put_contents('ours.json', json_encode($o));
 echo count($o)," documents\n";

@@ -16,8 +16,7 @@ final class Violation
         public readonly string $sk,
         public readonly string $en,
         public readonly Severity $severity = Severity::Error,
-    ) {
-    }
+    ) {}
 
     public function message(string $locale = 'sk'): string
     {

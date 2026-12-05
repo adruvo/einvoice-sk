@@ -9,7 +9,7 @@ final class SapiException extends \RuntimeException
     /**
      * @param int                         $status    HTTP status, 0 when there was no response
      * @param string|null                 $errorCode for example SAPI-VAL-001
-     * @param list<array<string, mixed>>  $details
+     * @param list<array<mixed>>  $details
      */
     public function __construct(
         string $message,

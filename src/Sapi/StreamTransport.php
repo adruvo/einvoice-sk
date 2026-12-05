@@ -7,9 +7,7 @@ namespace Adruvo\EInvoice\Sapi;
 /** Default transport without dependencies. Needs allow_url_fopen and ext-openssl. */
 final class StreamTransport implements Transport
 {
-    public function __construct(private readonly float $timeout = 30.0)
-    {
-    }
+    public function __construct(private readonly float $timeout = 30.0) {}
 
     public function request(string $method, string $url, array $headers, ?string $body): array
     {
@@ -30,7 +28,8 @@ final class StreamTransport implements Transport
         if ($stream === false || $response === false || stream_get_meta_data($stream)['timed_out']) {
             throw new SapiException('No response from ' . parse_url($url, PHP_URL_HOST) . '.', retryable: true);
         }
-        $status = (string) (stream_get_meta_data($stream)['wrapper_data'][0] ?? '');
+        $headers = stream_get_meta_data($stream)['wrapper_data'] ?? null;
+        $status = is_array($headers) && is_string($headers[0] ?? null) ? $headers[0] : '';
 
         return [(int) (explode(' ', $status)[1] ?? 0), $response];
     }

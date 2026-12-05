@@ -4,7 +4,11 @@
 
 Slovenské eFaktúry 2027 v PHP. Vytvorte, skontrolujte, načítajte a odošlite faktúru vo formáte Peppol BIS Billing 3.0 bez študovania XML špecifikácií.
 
-> **Stav: vývojová verzia 0.1, zatiaľ nie je na Packagiste.** API sa ešte môže zmeniť.
+```sh
+composer require adruvo/einvoice-sk
+```
+
+> **Stav: 0.1.** API sa do verzie 1.0 ešte môže zmeniť.
 
 ```php
 use Adruvo\EInvoice\EInvoice;
@@ -34,7 +38,7 @@ $xml = $faktura->toXml();
 - **Import XML.** `EInvoice::fromXml($xml)->differences` vypíše všetko, čo knižnica neuchová, a súčty, ktoré nesedia.
 - **JSON.** `toJson()` a `EInvoice::fromJson()`.
 - **Odosielanie a príjem** cez každého digitálneho poštára, ktorý podporuje [SAPI-SK](https://www.sapi-sk.sk).
-- **Balíčky pre Laravel a Symfony.**
+- **Balíčky pre Laravel a Symfony** (v `integrations/`, zatiaľ nie sú na Packagiste).
 
 Vyžaduje PHP 8.2+ s ext-dom. Jediná závislosť je `brick/math`.
 

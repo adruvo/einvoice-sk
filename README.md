@@ -4,7 +4,11 @@
 
 Slovak e-invoices (eFaktúra 2027) in PHP. Create, check, import and send Peppol BIS Billing 3.0 invoices without reading XML specifications.
 
-> **Status: 0.1 development version, not on Packagist yet.** The API may change.
+```sh
+composer require adruvo/einvoice-sk
+```
+
+> **Status: 0.1.** The API may change before 1.0.
 
 ```php
 use Adruvo\EInvoice\EInvoice;
@@ -52,6 +56,8 @@ foreach ($sapi->inbox('0245:2020000004') as $document) {
 ```
 
 ## Laravel and Symfony
+
+These two packages are in `integrations/` and not on Packagist yet.
 
 `adruvo/einvoice-sk-laravel` is discovered automatically. Set `EINVOICE_SAPI_URL`, `EINVOICE_SAPI_CLIENT_ID` and `EINVOICE_SAPI_CLIENT_SECRET`.
 

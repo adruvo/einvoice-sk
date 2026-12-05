@@ -143,7 +143,7 @@ final class CodeLists
     public static function has(string $list, ?string $code): bool
     {
         return preg_match('/^\w+$/D', $code ?? '') === 1
-            && str_contains(' ' . str_replace("
-", ' ', $list) . ' ', ' ' . $code . ' ');
+            && str_contains(' ' . str_replace('
+', ' ', $list) . ' ', ' ' . $code . ' ');
     }
 }

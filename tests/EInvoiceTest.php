@@ -48,7 +48,7 @@ final class EInvoiceTest extends TestCase
     /** @return list<string> */
     private static function rules(EInvoice $invoice): array
     {
-        return array_map(static fn (Violation $v): string => $v->rule, $invoice->validate()->violations);
+        return array_map(static fn(Violation $v): string => $v->rule, $invoice->validate()->violations);
     }
 
     /** @return iterable<string, array{EInvoice}> */
@@ -93,7 +93,7 @@ final class EInvoiceTest extends TestCase
         $name = $dom->documentElement?->localName;
         libxml_use_internal_errors(true);
         $valid = $dom->schemaValidate("$xsd/maindoc/UBL-$name-2.1.xsd");
-        $errors = array_map(static fn (\LibXMLError $e): string => trim($e->message), libxml_get_errors());
+        $errors = array_map(static fn(\LibXMLError $e): string => trim($e->message), libxml_get_errors());
         libxml_clear_errors();
         self::assertTrue($valid, implode("\n", $errors));
     }

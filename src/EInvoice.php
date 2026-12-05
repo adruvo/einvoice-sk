@@ -30,9 +30,7 @@ final class EInvoice
     private array $items = [];
     private ?Vat $defaultVat = null;
 
-    private function __construct(private readonly Validator $validator)
-    {
-    }
+    private function __construct(private readonly Validator $validator) {}
 
     public static function make(?Validator $validator = null): self
     {
@@ -191,6 +189,7 @@ final class EInvoice
             $lines[] = new Line($name, $quantity, $price, $vat, $unit, $description, $allowances);
         }
 
+        // @phpstan-ignore argument.type (every setter is typed, only the array is not)
         return new Invoice(...$this->data + ['issueDate' => new \DateTimeImmutable('today'), 'lines' => $lines]);
     }
 

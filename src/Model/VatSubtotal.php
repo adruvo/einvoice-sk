@@ -10,6 +10,5 @@ final class VatSubtotal
         public readonly Vat $vat,
         public readonly string $base,
         public readonly string $tax,
-    ) {
-    }
+    ) {}
 }
