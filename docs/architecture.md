@@ -1,0 +1,24 @@
+# Architecture
+
+## Facts behind the design (checked 2026-12-04)
+
+- Format: Peppol BIS Billing 3.0, UBL 2.1. A Slovak participant is `0245:DIČ`. The IČO scheme is `0158`.
+- Release 3.1.0 is mandatory from 2027-02-22. It adds SK-R-001 to SK-R-007 as warnings, fatal from the May 2027 release.
+- Slovak law already requires the addresses that SK-R-002 to SK-R-007 check, so this library reports them as errors now.
+- CEN rules are licensed under EUPL 1.2 and no redistribution licence was found for the OpenPeppol rules. Neither is bundled.
+
+## Decisions
+
+1. **Core without a framework.** `integrations/laravel` and `integrations/symfony-bundle` are separate packages.
+2. **One immutable model.** The builder, XML, JSON and SAPI all go through `Model\Invoice`.
+3. **Exact decimals, never floats.** `brick/math` is hidden behind the internal `Decimal` class.
+4. **No guessed VAT rate.** An item without VAT is an error.
+5. **Import loses nothing silently.** The reader writes the invoice again and reports every difference from the source.
+6. **Own rules, official identifiers.** `Validator` is an interface, so a complete Schematron validator can be plugged in.
+7. **Sending uses SAPI-SK,** the common interface of Slovak providers, not the API of one company.
+8. **Untrusted XML:** no DOCTYPE, no network, a size limit and strict number format.
+
+## Open
+
+- Compare the built-in rules with the official Schematron in CI.
+- Attachments, online validator, split repositories for the two integrations.

@@ -1,0 +1,52 @@
+# EInvoiceSK
+
+[English version](README.md)
+
+Slovenské eFaktúry 2027 v PHP. Vytvorte, skontrolujte, načítajte a odošlite faktúru vo formáte Peppol BIS Billing 3.0 bez študovania XML špecifikácií.
+
+> **Stav: vývojová verzia 0.1, zatiaľ nie je na Packagiste.** API sa ešte môže zmeniť.
+
+```php
+use Adruvo\EInvoice\EInvoice;
+use Adruvo\EInvoice\Model\{Address, Party, Vat};
+
+$dodavatel = new Party('Dodávateľ s.r.o.', new Address('Hlavná 1', 'Košice', '04001'),
+    dic: '2020000004', ico: '12345678', icDph: 'SK2020000004');
+$odberatel = new Party('Odberateľ a.s.', new Address('Dlhá 5', 'Žilina', '01001'),
+    dic: '2020000015', ico: '87654321', icDph: 'SK2020000015');
+
+$faktura = EInvoice::make()
+    ->number('20270001')
+    ->supplier($dodavatel)
+    ->customer($odberatel)
+    ->orderReference('OBJ-42')
+    ->addItem('Tvorba webu', 1, 500, Vat::rate(23))
+    ->dueDate('2027-01-30');
+
+$faktura->validate()->messages(); // zrozumiteľné chyby po slovensky
+$xml = $faktura->toXml();
+```
+
+## Čo vie
+
+- **Faktúry, dobropisy, opravné a zálohové faktúry** s presnými súčtami.
+- **Zrozumiteľné chyby** po slovensky a anglicky, s číslom oficiálneho pravidla a miestom problému.
+- **Import XML.** `EInvoice::fromXml($xml)->differences` vypíše všetko, čo knižnica neuchová, a súčty, ktoré nesedia.
+- **JSON.** `toJson()` a `EInvoice::fromJson()`.
+- **Odosielanie a príjem** cez každého digitálneho poštára, ktorý podporuje [SAPI-SK](https://www.sapi-sk.sk).
+- **Balíčky pre Laravel a Symfony.**
+
+Vyžaduje PHP 8.2+ s ext-dom. Jediná závislosť je `brick/math`.
+
+Neplatiteľ DPH použije pri položkách `Vat::outsideScope()` a na faktúre neuvedie žiadne IČ DPH.
+
+Odosielanie a nastavenie Laravelu a Symfony nájdete v [anglickom README](README.md#sending).
+
+## Obmedzenia
+
+- Vstavaná kontrola pokrýva najčastejšie pravidlá Peppolu, EN 16931 a SR. **Nie je to úplná oficiálna validácia.**
+- SAPI-SK klient vychádza zo zverejnenej špecifikácie. S reálnym poštárom ešte nebol vyskúšaný.
+- Prílohy zatiaľ nie sú podporované.
+- Toto nie je daňové poradenstvo.
+
+Licencia: MIT.

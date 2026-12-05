@@ -1,0 +1,41 @@
+name: CI
+on:
+  push: {branches: [main]}
+  pull_request:
+permissions: {contents: read}
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.3', '8.4', '8.5']
+        deps: [highest]
+        include: [{php: '8.2', deps: lowest}]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with: {php-version: '${{ matrix.php }}', coverage: none}
+      - run: composer update --no-interaction ${{ matrix.deps == 'lowest' && '--prefer-lowest --prefer-stable' || '' }}
+      - name: Official UBL 2.1 schemas
+        run: |
+          curl -sfL https://docs.oasis-open.org/ubl/os-UBL-2.1/UBL-2.1.zip -o "$RUNNER_TEMP/ubl.zip"
+          unzip -q "$RUNNER_TEMP/ubl.zip" 'xsd/*' -d "$RUNNER_TEMP/ubl"
+          echo "UBL_XSD=$RUNNER_TEMP/ubl/xsd" >> "$GITHUB_ENV"
+      - run: vendor/bin/phpunit
+      - run: vendor/bin/phpstan analyse --no-progress
+        if: matrix.deps == 'highest'
+  integrations:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [laravel, symfony-bundle]
+        php: ['8.2', '8.4']
+    defaults: {run: {working-directory: 'integrations/${{ matrix.package }}'}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with: {php-version: '${{ matrix.php }}', coverage: none}
+      - run: composer update --no-interaction
+      - run: vendor/bin/phpunit --bootstrap vendor/autoload.php tests
