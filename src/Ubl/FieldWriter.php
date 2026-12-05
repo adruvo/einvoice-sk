@@ -23,11 +23,15 @@ final class FieldWriter
     {
         /** @var array<string, array<string, mixed>> $trees */
         $trees = require __DIR__ . '/fields.php';
-        $this->tree = $trees[(string) $root->localName];
+        $this->tree = $trees[$this->name($root)];
     }
 
-    /** @throws \InvalidArgumentException when Peppol has no such field or it is already filled */
-    public function set(string $path, string $value): void
+    /**
+     * @param \DOMElement|null $line the invoice line to which the path belongs
+     *
+     * @throws \InvalidArgumentException when Peppol has no such field or it is already filled
+     */
+    public function set(string $path, string $value, ?\DOMElement $line = null): void
     {
         if (trim($value) === '') {
             return; // Peppol forbids empty elements.
@@ -35,8 +39,9 @@ final class FieldWriter
         if (str_ends_with($path, 'Price/BaseQuantity') && Decimal::plain($value) !== '1') {
             throw new \InvalidArgumentException($path . ' changes the totals, use the base quantity of the item.');
         }
-        $node = $this->root;
-        $tree = $this->tree;
+        $node = $line ?? $this->root;
+        /** @var array<string, mixed> $tree */
+        $tree = $line === null ? $this->tree : $this->tree[$this->name($line)];
         $parts = explode('/', $path);
         if (in_array(explode('[', $parts[0])[0], self::CALCULATED, true)) {
             throw new \InvalidArgumentException($path . ' is calculated from the items.');
@@ -73,10 +78,11 @@ final class FieldWriter
             if (!$child instanceof \DOMElement) {
                 continue;
             }
-            if ($child->localName === $name && ++$count === $position) {
+            $current = $this->name($child);
+            if ($current === $name && ++$count === $position) {
                 return $child;
             }
-            if (($order[$child->localName] ?? -1) > $order[$name]) {
+            if (($order[$current] ?? -1) > $order[$name]) {
                 $before = $child;
                 break;
             }
@@ -84,11 +90,11 @@ final class FieldWriter
         if ($count !== $position - 1) {
             throw new \InvalidArgumentException(sprintf('%s: %s[%d] does not exist.', $path, $name, $count + 1));
         }
-        if (($name === 'AllowanceCharge' && $parent->localName !== 'Price') || str_ends_with($name, 'Line') && $parent === $this->root) {
+        if (($name === 'AllowanceCharge' && $this->name($parent) !== 'Price') || str_ends_with($name, 'Line') && $parent === $this->root) {
             throw new \InvalidArgumentException($path . ' changes the totals, add it as an item, a discount or a surcharge.');
         }
         $group = is_array($tree[$name]) && $this->hasElements($tree[$name]);
-        $node = $this->document()->createElementNS($group ? Ns::CAC : Ns::CBC, ($group ? 'cac:' : 'cbc:') . $name);
+        $node = $this->document()->createElement(($group ? 'cac:' : 'cbc:') . $name);
         $parent->insertBefore($node, $before);
 
         return $node;
@@ -108,7 +114,19 @@ final class FieldWriter
 
     private function currency(): string
     {
-        return trim($this->document()->getElementsByTagNameNS(Ns::CBC, 'DocumentCurrencyCode')->item(0)->textContent ?? '');
+        foreach ($this->root->childNodes as $child) {
+            if ($child instanceof \DOMElement && $this->name($child) === 'DocumentCurrencyCode') {
+                return trim($child->textContent);
+            }
+        }
+
+        return '';
+    }
+
+    /** Name without the prefix. */
+    private function name(\DOMElement $node): string
+    {
+        return substr((string) strrchr(':' . $node->nodeName, ':'), 1);
     }
 
     private function document(): \DOMDocument

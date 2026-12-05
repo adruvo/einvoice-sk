@@ -46,24 +46,30 @@ final class UblReader
         $writer = new FieldWriter($written);
         $known = $this->leaves($written);
         $fields = $lines = $differences = [];
+        $nodes = $this->all($written, $written->localName . 'Line');
         foreach ($this->leaves($root) as $path => $value) {
             if (($known[$path] ?? null) === $value || ($value === '0' && str_starts_with($path, '/LegalMonetaryTotal'))) {
                 continue;
             }
+            $line = null;
             $field = ltrim(str_replace('[1]', '', $path), '/');
+            if (preg_match('~^/(?:Invoice|CreditNote)Line\[(\d+)\]/(.+)$~D', $path, $match) === 1) {
+                $line = (int) $match[1] - 1;
+                $field = str_replace('[1]', '', $match[2]);
+            }
             try {
                 if (isset($known[$path])) {
                     throw new \InvalidArgumentException('The value is different.');
                 }
-                $writer->set($field, $value);
+                $writer->set($field, $value, $line === null ? null : $nodes[$line]);
             } catch (\InvalidArgumentException) {
                 $differences[$path] = $value;
                 continue;
             }
-            if (preg_match('~^/(?:Invoice|CreditNote)Line\[(\d+)\]/(.+)$~D', $path, $match) === 1) {
-                $lines[(int) $match[1] - 1][str_replace('[1]', '', $match[2])] = $value;
-            } else {
+            if ($line === null) {
                 $fields[$field] = $value;
+            } else {
+                $lines[$line][$field] = $value;
             }
         }
 

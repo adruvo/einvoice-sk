@@ -20,10 +20,12 @@ final class UblWriter
         $credit = $invoice->type->isCreditNote();
         $dom = new \DOMDocument('1.0', 'UTF-8');
         $dom->formatOutput = true;
-        $root = $dom->createElementNS($credit ? Ns::CREDIT_NOTE : Ns::INVOICE, $credit ? 'CreditNote' : 'Invoice');
+        // Elements are created without createElementNS(), which is very slow for long invoices before PHP 8.3.
+        $root = $dom->createElement($credit ? 'CreditNote' : 'Invoice');
         $dom->appendChild($root);
-        $root->setAttributeNS('http://www.w3.org/2000/xmlns/', 'xmlns:cac', Ns::CAC);
-        $root->setAttributeNS('http://www.w3.org/2000/xmlns/', 'xmlns:cbc', Ns::CBC);
+        $root->setAttribute('xmlns', $credit ? Ns::CREDIT_NOTE : Ns::INVOICE);
+        $root->setAttribute('xmlns:cac', Ns::CAC);
+        $root->setAttribute('xmlns:cbc', Ns::CBC);
 
         $this->header($root, $invoice, $credit);
         $this->party($this->node($root, 'AccountingSupplierParty'), $invoice->supplier, true);
@@ -34,18 +36,16 @@ final class UblWriter
             $this->allowance($root, $item, $invoice->currency);
         }
         $this->totals($root, $invoice);
+        $fields = new FieldWriter($root);
         foreach ($invoice->lines as $index => $line) {
-            $this->line($root, $line, (string) ($index + 1), $invoice->currency, $credit);
+            $node = $this->line($root, $line, (string) ($index + 1), $invoice->currency, $credit);
+            foreach ($line->fields as $path => $value) {
+                $fields->set($path, $value, $node);
+            }
         }
 
-        $fields = new FieldWriter($root);
         foreach ($invoice->fields as $path => $value) {
             $fields->set($path, $value);
-        }
-        foreach ($invoice->lines as $index => $line) {
-            foreach ($line->fields as $path => $value) {
-                $fields->set(sprintf('%sLine[%d]/%s', $root->localName, $index + 1, $path), $value);
-            }
         }
 
         return (string) $dom->saveXML();
@@ -188,7 +188,7 @@ final class UblWriter
         $this->amount($sum, 'PayableAmount', $totals->payable, $currency);
     }
 
-    private function line(\DOMElement $root, Line $line, string $id, string $currency, bool $credit): void
+    private function line(\DOMElement $root, Line $line, string $id, string $currency, bool $credit): \DOMElement
     {
         $node = $this->node($root, $credit ? 'CreditNoteLine' : 'InvoiceLine');
         $this->text($node, 'ID', $line->id ?? $id);
@@ -209,6 +209,8 @@ final class UblWriter
         if ($line->baseQuantity !== '1') {
             $this->text($price, 'BaseQuantity', $line->baseQuantity, ['unitCode' => $line->unit]);
         }
+
+        return $node;
     }
 
     private function allowance(\DOMElement $parent, AllowanceCharge $item, string $currency): void
@@ -245,7 +247,7 @@ final class UblWriter
 
     private function node(\DOMElement $parent, string $name): \DOMElement
     {
-        $node = $this->document($parent)->createElementNS(Ns::CAC, 'cac:' . $name);
+        $node = $this->document($parent)->createElement('cac:' . $name);
         $parent->appendChild($node);
 
         return $node;
@@ -262,7 +264,7 @@ final class UblWriter
             throw new \InvalidArgumentException($name . ' contains characters that are not allowed in XML.');
         }
         $document = $this->document($parent);
-        $node = $document->createElementNS(Ns::CBC, 'cbc:' . $name);
+        $node = $document->createElement('cbc:' . $name);
         $node->appendChild($document->createTextNode($value));
         foreach ($attributes as $key => $attribute) {
             if ($attribute !== null) {
