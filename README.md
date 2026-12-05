@@ -1,6 +1,6 @@
 # EInvoiceSK
 
-[Slovenská verzia](README.sk.md)
+[Slovenská verzia](README.sk.md) | **[Try the online validator](https://efaktura.adruvo.eu/?lang=en)**
 
 Slovak e-invoices (eFaktúra 2027) in PHP. Create, check, import and send Peppol BIS Billing 3.0 invoices without reading XML specifications.
 
@@ -73,6 +73,8 @@ $check->check($id)->state; // Pending, Delivered or Failed
 ```
 
 For another provider implement `StatusCheck`.
+
+Both providers can also call you. `Webhook::isValid($body, $signature, $timestamp, $secret)` checks that the call is really theirs.
 
 ## Official validation without Java
 

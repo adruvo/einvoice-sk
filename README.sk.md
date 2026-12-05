@@ -1,6 +1,6 @@
 # EInvoiceSK
 
-[English version](README.md)
+[English version](README.md) | **[Vyskúšajte online validátor](https://efaktura.adruvo.eu)**
 
 Slovenské eFaktúry 2027 v PHP. Vytvorte, skontrolujte, načítajte a odošlite faktúru vo formáte Peppol BIS Billing 3.0 bez študovania XML špecifikácií.
 
@@ -41,7 +41,7 @@ $xml = $faktura->toXml();
 - **Prílohy.** `->attach(Attachment::fromFile('vykaz.pdf'))`.
 - **Overenie príjemcu.** `(new ParticipantLookup())->canReceive($odberatel)` sa opýta priamo siete Peppol, bez účtu.
 - **Slovenské jednotky.** `ks`, `hod` či `m2` sa zmenia na oficiálne kódy.
-- **Stav doručenia** pri eFaktúra.sk a ePošťákovi, návod je v [anglickom README](README.md#delivery-status).
+- **Stav doručenia** a overenie webhookov pri eFaktúra.sk a ePošťákovi, návod je v [anglickom README](README.md#delivery-status).
 - **Úplná oficiálna validácia bez Javy** podľa pravidiel Peppol 3.1.0, návod je v [anglickom README](README.md#official-validation-without-java).
 - **Balíčky pre Laravel a Symfony** (v `integrations/`, zatiaľ nie sú na Packagiste).
 

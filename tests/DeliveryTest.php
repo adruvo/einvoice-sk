@@ -7,6 +7,7 @@ namespace Adruvo\EInvoice\Tests;
 use Adruvo\EInvoice\Delivery\DeliveryState;
 use Adruvo\EInvoice\Delivery\EfakturaStatus;
 use Adruvo\EInvoice\Delivery\EpostakStatus;
+use Adruvo\EInvoice\Delivery\Webhook;
 use Adruvo\EInvoice\Sapi\SapiClient;
 use Adruvo\EInvoice\Sapi\Transport;
 use PHPUnit\Framework\TestCase;
@@ -33,6 +34,20 @@ final class DeliveryTest extends TestCase implements Transport
 
         self::assertSame([DeliveryState::Failed, 'ERROR', 'Zlá adresa'], [$status->state, $status->original, $status->error]);
         self::assertSame('https://api.efaktura.sk/v1/agent/peppol/status/inv', $this->urls[1]);
+    }
+
+    public function testWebhookSignature(): void
+    {
+        $time = (string) time();
+        $hash = hash_hmac('sha256', $time . '.{"a":1}', 'secret');
+        $old = str_repeat('0', 64);
+
+        self::assertTrue(Webhook::isValid('{"a":1}', "t=$time,v1=$old,v1=$hash", $time, 'secret'), 'eFaktúra.sk');
+        self::assertTrue(Webhook::isValid('{"a":1}', "sha256=$hash", $time, 'secret'), 'ePošťák');
+        self::assertFalse(Webhook::isValid('{"a":2}', "sha256=$hash", $time, 'secret'));
+        self::assertFalse(Webhook::isValid('{"a":1}', "sha256=$hash", $time, 'other'));
+        $past = (string) (time() - 301);
+        self::assertFalse(Webhook::isValid('', 'sha256=' . hash_hmac('sha256', $past . '.', 'secret'), $past, 'secret'));
     }
 
     public function testEpostak(): void
