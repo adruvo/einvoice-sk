@@ -11,6 +11,7 @@ use Adruvo\EInvoice\Model\Units;
 use Adruvo\EInvoice\Peppol\ParticipantLookup;
 use Adruvo\EInvoice\Sapi\Transport;
 use Adruvo\EInvoice\Ubl\Ns;
+use Adruvo\EInvoice\Ubl\UblReader;
 use Adruvo\EInvoice\Validation\CodeLists;
 use Adruvo\EInvoice\Validation\OfficialValidator;
 use PHPUnit\Framework\TestCase;
@@ -52,6 +53,7 @@ final class PeppolTest extends TestCase
             . preg_replace('/^<\?xml.*?\?>/', '', $xml) . '</s:StandardBusinessDocument>';
 
         self::assertEquals(EInvoice::fromXml($xml), EInvoice::fromXml($envelope));
+        self::assertEquals(EInvoice::fromXml($xml), EInvoice::fromXml((new UblReader())->unwrap($envelope)));
     }
 
     public function testHiddenDoctypeIsRejected(): void

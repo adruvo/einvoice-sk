@@ -34,6 +34,19 @@ final class UblReader
         return new ImportedInvoice($invoice, array_diff_assoc($this->leaves($root), $this->leaves($written)));
     }
 
+    /** Takes the invoice out of the Peppol envelope. An invoice without an envelope stays the same. */
+    public function unwrap(string $xml): string
+    {
+        $root = $this->load($xml);
+        if ($root->parentNode instanceof \DOMDocument) {
+            return $xml;
+        }
+        $invoice = new \DOMDocument('1.0', 'UTF-8');
+        $invoice->appendChild($invoice->importNode($root, true));
+
+        return (string) $invoice->saveXML();
+    }
+
     private function load(string $xml): \DOMElement
     {
         if (strlen($xml) > $this->maxBytes) {

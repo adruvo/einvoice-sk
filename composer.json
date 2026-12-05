@@ -25,6 +25,10 @@
         "phpstan/phpstan-strict-rules": "^2.0",
         "phpunit/phpunit": "^10.5 || ^11.0 || ^12.0"
     },
+    "bin": ["bin/einvoice-rules"],
+    "conflict": {
+        "intragile/php-einvoicing": "<1.3 || >=1.4"
+    },
     "suggest": {
         "intragile/php-einvoicing": "Complete official Peppol validation in pure PHP (PHP 8.3+)"
     },
