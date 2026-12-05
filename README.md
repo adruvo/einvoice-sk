@@ -132,4 +132,4 @@ Both add the command `einvoice:validate invoice.xml` and let you inject `SapiCli
 - The SAPI-SK client follows the published specification. Sending and receiving were tested in the sandbox of eFaktúra.sk and sending in the sandbox of ePošťák, not in production.
 - This is not tax advice.
 
-Design decisions: [docs/architecture.md](docs/architecture.md). Licence: MIT.
+Recipes for common cases (in Slovak): [docs/navod.md](docs/navod.md). Design decisions: [docs/architecture.md](docs/architecture.md). Licence: MIT.

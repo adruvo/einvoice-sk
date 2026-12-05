@@ -297,4 +297,24 @@ final class EInvoiceTest extends TestCase
         self::assertNotContains('EISK-07', $rules('GB82WEST12345698765432'));
         self::assertContains('EISK-07', $rules('SK31 1200 0000 1987 4263 7514'));
     }
+
+    #[DataProvider('guide')]
+    public function testGuide(string $code): void
+    {
+        /** @var EInvoice $faktura */
+        $faktura = eval($code . "\nreturn \$faktura;");
+        self::assertSame([], $faktura->validate()->messages());
+        self::assertSame([], EInvoice::fromXml($faktura->toXml())->differences);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function guide(): iterable
+    {
+        $guide = str_replace("\r", '', (string) file_get_contents(__DIR__ . '/../docs/navod.md'));
+        preg_match_all('/^```php\n(.+?)^```/ms', $guide, $code);
+        preg_match_all('/^## (.+)$/m', $guide, $titles);
+        foreach ($titles[1] as $index => $title) {
+            yield $title => [$code[1][0] . $code[1][$index + 1]];
+        }
+    }
 }

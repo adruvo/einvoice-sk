@@ -35,23 +35,91 @@ $xml = $faktura->toXml();
 
 - **Faktúry, dobropisy, opravné a zálohové faktúry** s presnými súčtami.
 - **Zrozumiteľné chyby** po slovensky a anglicky, s číslom oficiálneho pravidla a miestom problému.
-- **Import XML.** `EInvoice::fromXml($xml)->differences` vypíše všetko, čo knižnica neuchová, a súčty, ktoré nesedia.
+- **Import XML.** `EInvoice::fromXml($xml)->differences` vypíše súčty, ktoré nesedia, a údaje mimo Peppolu. Nič iné sa nestratí.
 - **JSON.** `toJson()` a `EInvoice::fromJson()`.
 - **Odosielanie a príjem** cez každého digitálneho poštára, ktorý podporuje [SAPI-SK](https://www.sapi-sk.sk).
 - **Prílohy.** `->attach(Attachment::fromFile('vykaz.pdf'))`.
 - **Overenie príjemcu.** `(new ParticipantLookup())->canReceive($odberatel)` sa opýta priamo siete Peppol, bez účtu.
 - **Všetky polia Peppol.** Bežné majú vlastnú metódu, ostatné zapíšete cez `->field('ContractDocumentReference/ID', 'Z-12')`.
-- **Viac firiem naraz** cez `$sapi->withAccount(...)` a testy bez poskytovateľa cez `FakeProvider`.
 - **Slovenské jednotky.** `ks`, `hod` či `m2` sa zmenia na oficiálne kódy.
-- **Stav doručenia** a overenie webhookov pri eFaktúra.sk a ePošťákovi, návod je v [anglickom README](README.md#delivery-status).
-- **Úplná oficiálna validácia bez Javy** podľa pravidiel Peppol 3.1.0, s chybami po slovensky, návod je v [anglickom README](README.md#official-validation-without-java).
-- **Balíčky pre Laravel a Symfony:** `composer require adruvo/einvoice-sk-laravel` alebo `composer require adruvo/einvoice-sk-bundle`.
+- **Balíčky pre Laravel a Symfony.**
 
 Vyžaduje PHP 8.2+ s ext-dom a ext-xmlreader. Jediná závislosť je `brick/math`.
 
-Neplatiteľ DPH použije pri položkách `Vat::outsideScope()` a na faktúre neuvedie žiadne IČ DPH.
+**[Návod na bežné situácie](docs/navod.md):** neplatiteľ DPH, prenesenie daňovej povinnosti, dodanie do EÚ, dobropis, záloha, prílohy a ďalšie.
 
-Odosielanie a nastavenie Laravelu a Symfony nájdete v [anglickom README](README.md#sending).
+## Odosielanie a príjem
+
+```php
+$sapi = new SapiClient('https://vas-postar.example/sapi', $clientId, $clientSecret);
+$sapi->send($faktura->build());
+
+foreach ($sapi->inbox('0245:2020000004') as $dokument) {
+    $xml = $sapi->download('0245:2020000004', $dokument->id);
+    // uložte ho a potom potvrďte:
+    $sapi->acknowledge('0245:2020000004', $dokument->id);
+}
+```
+
+Keď neprišla odpoveď alebo poštár označí chybu ako dočasnú, klient požiadavku zopakuje s rovnakým kľúčom.
+
+Ak posielate za viac firiem, stačí prepnúť účet: `$sapi->withAccount($clientId, $clientSecret)->send($faktura->build())`.
+
+V testoch nahraďte poštára falošným, nič neodíde von:
+
+```php
+$sapi = new SapiClient('https://fake.test', 'id', 'secret', $postar = new FakeProvider());
+$sapi->send($faktura->build());
+$postar->sent[0]; // XML
+// Laravel: $this->app->instance(Transport::class, $postar);
+```
+
+## Stav doručenia
+
+SAPI-SK potvrdí len to, že poštár dokument prevzal. Či dorazil, povie jeho vlastné rozhranie:
+
+```php
+$id = $sapi->send($faktura->build());
+
+$stav = new EfakturaStatus($apiKey, $organizationId);               // eFaktúra.sk
+$stav = new EpostakStatus($sapi, 'https://dev.epostak.sk/api/v1');  // ePošťák
+$stav->check($id)->state; // Pending, Delivered alebo Failed
+```
+
+Pre iného poštára implementujte `StatusCheck`. Ak vám poštár volá sám, pravosť overí `Webhook::isValid($body, $signature, $timestamp, $secret)`.
+
+## Všetky oficiálne pravidlá bez Javy
+
+`OfficialValidator` spustí oficiálne pravidlá Peppol 3.1.0 vrátane slovenských v čistom PHP (8.3+). Chyby vypíše po slovensky.
+
+```sh
+composer require intragile/php-einvoicing:~1.3.0
+vendor/bin/einvoice-rules var/peppol-rules
+```
+
+```php
+$validator = new OfficialValidator('var/peppol-rules');
+$validator->validate($faktura->build());
+$validator->validateXml($xml); // akákoľvek faktúra UBL
+```
+
+## Laravel a Symfony
+
+```sh
+composer require adruvo/einvoice-sk-laravel
+composer require adruvo/einvoice-sk-bundle # Symfony
+```
+
+Laravel si balíček nájde sám. Nastavte `EINVOICE_SAPI_URL`, `EINVOICE_SAPI_CLIENT_ID` a `EINVOICE_SAPI_CLIENT_SECRET`.
+
+Symfony sa nastavuje v `config/packages/einvoice.yaml`:
+
+```yaml
+einvoice:
+    sapi: {url: '%env(SAPI_URL)%', client_id: '%env(SAPI_ID)%', client_secret: '%env(SAPI_SECRET)%'}
+```
+
+Oba pridajú príkaz `einvoice:validate faktura.xml` a služby `SapiClient` a `Validator`.
 
 ## Obmedzenia
 
