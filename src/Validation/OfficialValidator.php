@@ -24,27 +24,22 @@ final class OfficialValidator implements Validator
 {
     public const RELEASE = '3.1.0';
 
-    private const URL = 'https://raw.githubusercontent.com/OpenPEPPOL/peppol-bis-invoice-3/' . self::RELEASE . '/rules/sch/';
+    private const BILLING = 'https://raw.githubusercontent.com/OpenPEPPOL/peppol-bis-invoice-3/' . self::RELEASE . '/rules/sch/';
+    private const SELF_BILLING = 'https://docs.peppol.eu/poacc/self-billing/3.0/2026-Q4/files/';
 
-    /** SHA-256 of the official files. */
+    /** Address and SHA-256 of the official files. */
     private const FILES = [
-        'CEN-EN16931-UBL' => 'a292cf3f33688432e37aa66da1d03aaacb4eaecbdd8ad6040f30e6310d4634d5',
-        'PEPPOL-EN16931-UBL' => '6436303f7a2c1a4bf5eddd5c89fb0c60e2d563cd725f2ab12b2fd5ad98680ad6',
+        'CEN-EN16931-UBL' => [self::BILLING, 'a292cf3f33688432e37aa66da1d03aaacb4eaecbdd8ad6040f30e6310d4634d5'],
+        'PEPPOL-EN16931-UBL' => [self::BILLING, '6436303f7a2c1a4bf5eddd5c89fb0c60e2d563cd725f2ab12b2fd5ad98680ad6'],
+        'PEPPOL-EN16931-UBL-SB' => [self::SELF_BILLING, '4a6f5df7e6369661505aa93c03bcc252c732aa4f54d0ed89b6d5138098f74eb0'],
     ];
 
-    private readonly Schematron $schematron;
+    /** @var array<string, Schematron> */
+    private array $schematron = [];
 
-    public function __construct(string $rulesDir, private readonly Validator $builtIn = new SlovakValidator())
+    public function __construct(private readonly string $rulesDir, private readonly Validator $builtIn = new SlovakValidator())
     {
-        $rules = [];
-        foreach (array_keys(self::FILES) as $name) {
-            $file = self::path($rulesDir, $name);
-            if (!is_file($file)) {
-                throw new \RuntimeException(sprintf('Peppol rules are missing. Run: vendor/bin/einvoice-rules %s', $rulesDir));
-            }
-            $rules[] = RuleSet::fromFile($file);
-        }
-        $this->schematron = new Schematron(['ubl' => $rules, 'cii' => $rules]);
+        $this->rules('PEPPOL-EN16931-UBL');
     }
 
     /** Downloads the official rules from OpenPeppol. Their licence does not allow us to include them. */
@@ -53,8 +48,8 @@ final class OfficialValidator implements Validator
         if (!is_dir($rulesDir) && !mkdir($rulesDir, 0o777, true)) {
             throw new \RuntimeException(sprintf('Cannot create "%s".', $rulesDir));
         }
-        foreach (self::FILES as $name => $hash) {
-            $source = file_get_contents(self::URL . $name . '.sch');
+        foreach (self::FILES as $name => [$url, $hash]) {
+            $source = file_get_contents($url . $name . '.sch');
             if ($source === false || hash('sha256', $source) !== $hash) {
                 throw new \RuntimeException(sprintf('Could not download the official rules %s.', $name));
             }
@@ -88,7 +83,9 @@ final class OfficialValidator implements Validator
     /** Checks any UBL invoice, including parts this library does not import. Only the national rules of other countries stay in English. */
     public function validateXml(string $xml): Result
     {
-        $report = $this->schematron->validate((new UblReader())->unwrap($xml));
+        $xml = (new UblReader())->unwrap($xml);
+        $selfBilled = preg_match('/<(?:[\w.-]+:)?CustomizationID[^>]*>[^<]*:poacc:selfbilling:/', $xml) === 1;
+        $report = $this->rules($selfBilled ? 'PEPPOL-EN16931-UBL-SB' : 'PEPPOL-EN16931-UBL')->validate($xml);
         $found = [];
         foreach ($report->findings as $finding) {
             $found[] = new Violation(
@@ -104,6 +101,23 @@ final class OfficialValidator implements Validator
         }
 
         return new Result($found);
+    }
+
+    private function rules(string $peppol): Schematron
+    {
+        if (!isset($this->schematron[$peppol])) {
+            $rules = [];
+            foreach (['CEN-EN16931-UBL', $peppol] as $name) {
+                $file = self::path($this->rulesDir, $name);
+                if (!is_file($file)) {
+                    throw new \RuntimeException(sprintf('Peppol rules are missing. Run: vendor/bin/einvoice-rules %s', $this->rulesDir));
+                }
+                $rules[] = RuleSet::fromFile($file);
+            }
+            $this->schematron[$peppol] = new Schematron(['ubl' => $rules, 'cii' => $rules]);
+        }
+
+        return $this->schematron[$peppol];
     }
 
     private static function path(string $dir, string $name): string

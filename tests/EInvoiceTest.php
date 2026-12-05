@@ -158,6 +158,8 @@ final class EInvoiceTest extends TestCase
     {
         yield 'invoice' => [DocumentType::Invoice, 'Invoice'];
         yield 'credit note' => [DocumentType::CreditNote, 'CreditNote'];
+        yield 'self-billed invoice' => [DocumentType::SelfBilled, 'Invoice'];
+        yield 'self-billed credit note' => [DocumentType::SelfBilledCreditNote, 'CreditNote'];
     }
 
     #[DataProvider('wrongFields')]

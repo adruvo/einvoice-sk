@@ -99,5 +99,9 @@ final class PeppolTest extends TestCase
 
         $wrong = $validator->validateXml(str_replace('>615.00</cbc:PayableAmount>', '>600.00</cbc:PayableAmount>', $xml));
         self::assertSame('BR-CO-16', $wrong->errors()[0]->rule);
+
+        $selfBilled = str_replace([':poacc:billing:', '>380<'], [':poacc:selfbilling:', '>389<'], $xml);
+        self::assertSame([], $validator->validateXml($selfBilled)->messages());
+        self::assertFalse($validator->validateXml(str_replace('>389<', '>380<', $selfBilled))->isValid());
     }
 }

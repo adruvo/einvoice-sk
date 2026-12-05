@@ -52,7 +52,7 @@ final class SlovakValidator implements Validator
             'Unknown currency. Use a three-letter code such as EUR.',
         );
         $this->check(
-            $i->vatInEur === null || $i->currency !== 'EUR',
+            $i->vatInEur === null || $i->currency !== $i->vatCurrency,
             'PEPPOL-EN16931-R005',
             'vatInEur',
             'DPH v eurách sa uvádza len na faktúre v cudzej mene.',
@@ -108,6 +108,14 @@ final class SlovakValidator implements Validator
             'payment.code',
             'Pri inkase doplňte číslo mandátu.',
             'Direct debit needs a mandate reference, set the field PaymentMeans/PaymentMandate/ID.',
+        );
+        $this->check(
+            $this->filled($i->supplier->ico) || $this->filled($i->supplier->icDph)
+                || isset($i->fields['AccountingSupplierParty/Party/PartyIdentification/ID']),
+            'BR-CO-26',
+            'supplier.ico',
+            'Dodávateľ musí mať uvedené IČO alebo IČ DPH.',
+            'The supplier must have an IČO or a VAT number.',
         );
         if ($i->type === DocumentType::Corrected) {
             $this->check(
@@ -206,13 +214,6 @@ final class SlovakValidator implements Validator
                 Severity::Warning,
             );
         }
-        $this->check(
-            !$supplier || $this->filled($party->ico) || $this->filled($party->icDph),
-            'BR-CO-26',
-            "$path.ico",
-            'Dodávateľ musí mať uvedené IČO alebo IČ DPH.',
-            'The supplier must have an IČO or a VAT number.',
-        );
     }
 
     /** Required by Slovak law now, and by Peppol rules SK-R-002 to SK-R-007. */

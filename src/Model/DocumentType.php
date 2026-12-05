@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Adruvo\EInvoice\Model;
 
-/** Codes allowed by Peppol BIS Billing 3.0 (subset of UNCL1001). */
+/** Codes allowed by Peppol BIS Billing 3.0 and Peppol BIS Self-Billing 3.0 (subsets of UNCL1001). */
 enum DocumentType: string
 {
     case Invoice = '380';
@@ -25,7 +25,6 @@ enum DocumentType: string
     case CommissionNote = '382';
     case DebitNote = '383';
     case TaxInvoice = '388';
-    case SelfBilled = '389';
     case Factored = '393';
     case Consignment = '395';
     case ForwarderDiscrepancyReport = '553';
@@ -43,6 +42,11 @@ enum DocumentType: string
     case FactoredCreditNote = '396';
     case ForwarderCreditNote = '532';
 
+    /** The customer issues the document and sends it to the supplier. */
+    case SelfBilled = '389';
+    case SelfBilledDebitNote = '527';
+    case SelfBilledCreditNote = '261';
+
     public function isCreditNote(): bool
     {
         return in_array($this, [
@@ -51,6 +55,12 @@ enum DocumentType: string
             self::CreditNoteFinancial,
             self::FactoredCreditNote,
             self::ForwarderCreditNote,
+            self::SelfBilledCreditNote,
         ], true);
+    }
+
+    public function isSelfBilled(): bool
+    {
+        return in_array($this, [self::SelfBilled, self::SelfBilledDebitNote, self::SelfBilledCreditNote], true);
     }
 }

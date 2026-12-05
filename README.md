@@ -33,7 +33,7 @@ $xml = $invoice->toXml();
 
 ## What it does
 
-- **Invoices, credit notes, corrected and prepayment invoices** with exact decimal totals.
+- **Invoices, credit notes, corrected, prepayment and self-billed invoices** with exact decimal totals.
 - **Readable errors** in Slovak and English, with the official rule number and the place of the problem.
 - **Every Peppol field.** The common ones have methods, all others work by their [official path](https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/tree/): `->field('ContractDocumentReference/ID', 'Z-12')`. For an item use `addItem(..., fields: ['Item/SellersItemIdentification/ID' => 'SKU-1'])`.
 - **XML import without losses.** `EInvoice::fromXml($xml)->differences` lists totals that do not match and anything outside Peppol.

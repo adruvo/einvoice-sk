@@ -74,15 +74,16 @@ final class SapiClient
             throw new InvalidInvoice($result);
         }
         $xml = (new UblWriter())->write($invoice);
-        $sender = (string) $invoice->supplier->participantId();
+        $parties = [(string) $invoice->supplier->participantId(), (string) $invoice->customer->participantId()];
+        [$sender, $receiver] = $invoice->type->isSelfBilled() ? array_reverse($parties) : $parties;
 
         $response = $this->call('POST', '/document/send', $sender, [
             'metadata' => [
                 'documentId' => $invoice->number,
                 'documentTypeId' => Ns::documentTypeId($invoice->type),
-                'processId' => Ns::PROFILE,
+                'processId' => Ns::profile($invoice->type),
                 'senderParticipantId' => $sender,
-                'receiverParticipantId' => (string) $invoice->customer->participantId(),
+                'receiverParticipantId' => $receiver,
                 // Not the current time: a repeated request must have the same body.
                 'creationDateTime' => $invoice->issueDate->format('Y-m-d') . 'T00:00:00Z',
             ],

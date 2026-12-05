@@ -33,7 +33,7 @@ $xml = $faktura->toXml();
 
 ## Čo vie
 
-- **Faktúry, dobropisy, opravné a zálohové faktúry** s presnými súčtami.
+- **Faktúry, dobropisy, opravné, zálohové a samofaktúry** s presnými súčtami.
 - **Zrozumiteľné chyby** po slovensky a anglicky, s číslom oficiálneho pravidla a miestom problému.
 - **Import XML.** `EInvoice::fromXml($xml)->differences` vypíše súčty, ktoré nesedia, a údaje mimo Peppolu. Nič iné sa nestratí.
 - **JSON.** `toJson()` a `EInvoice::fromJson()`.

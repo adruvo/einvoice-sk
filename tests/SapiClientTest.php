@@ -7,6 +7,7 @@ namespace Adruvo\EInvoice\Tests;
 use Adruvo\EInvoice\EInvoice;
 use Adruvo\EInvoice\Exception\InvalidInvoice;
 use Adruvo\EInvoice\Model\Address;
+use Adruvo\EInvoice\Model\DocumentType;
 use Adruvo\EInvoice\Model\Invoice;
 use Adruvo\EInvoice\Model\Party;
 use Adruvo\EInvoice\Model\Vat;
@@ -66,6 +67,23 @@ final class SapiClientTest extends TestCase implements Transport
         self::assertSame($body, $this->requests[2][3]);
         self::assertSame(hash('sha256', $data['payload']), $data['checksum']);
         self::assertStringEndsWith('billing:3.0::2.1', $data['metadata']['documentTypeId']);
+    }
+
+    public function testSelfBilledInvoiceIsSentByTheCustomer(): void
+    {
+        $client = $this->client(self::TOKEN, [202, '{"providerDocumentId":"doc"}']);
+        $address = new Address('Hlavná 1', 'Košice', '04001');
+        $client->send(EInvoice::make()->type(DocumentType::SelfBilled)->number('1')->dueDate('2027-01-30')->buyerReference('x')
+            ->supplier(new Party('Farma', $address, '2020000004', '12345678', 'SK2020000004'))
+            ->customer(new Party('Mliekareň', $address, '2020000015', '87654321', 'SK2020000015'))
+            ->addItem('Mlieko', 100, '0.45', Vat::rate(5), 'l')->build());
+
+        /** @var array{metadata: array<string, string>} $body */
+        $body = json_decode((string) $this->requests[1][3], true);
+        self::assertSame('0245:2020000015', $this->requests[1][2]['X-Peppol-Participant-Id']);
+        self::assertSame('0245:2020000015', $body['metadata']['senderParticipantId']);
+        self::assertSame('0245:2020000004', $body['metadata']['receiverParticipantId']);
+        self::assertStringContainsString('selfbilling', $body['metadata']['documentTypeId'] . $body['metadata']['processId']);
     }
 
     public function testInvalidInvoiceIsNotSent(): void

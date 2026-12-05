@@ -12,7 +12,7 @@ use Adruvo\EInvoice\Model\Party;
 use Adruvo\EInvoice\Model\Vat;
 use Adruvo\EInvoice\Model\VatCategory;
 
-/** Writes Peppol BIS Billing 3.0 (UBL 2.1). The order of elements is fixed by the UBL schema. */
+/** Writes Peppol BIS Billing 3.0 and Self-Billing 3.0 (UBL 2.1). The order of elements is fixed by the UBL schema. */
 final class UblWriter
 {
     public function write(Invoice $invoice): string
@@ -53,8 +53,8 @@ final class UblWriter
 
     private function header(\DOMElement $root, Invoice $invoice, bool $credit): void
     {
-        $this->text($root, 'CustomizationID', Ns::CUSTOMIZATION);
-        $this->text($root, 'ProfileID', Ns::PROFILE);
+        $this->text($root, 'CustomizationID', Ns::customization($invoice->type));
+        $this->text($root, 'ProfileID', Ns::profile($invoice->type));
         $this->text($root, 'ID', $invoice->number);
         $this->date($root, 'IssueDate', $invoice->issueDate);
         if ($credit) {

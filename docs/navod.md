@@ -93,6 +93,16 @@ $faktura
     ->addItem('Tvorba webu', -2, 50, Vat::rate(23), 'hod');
 ```
 
+## Samofaktúra
+
+Vystaví ju odberateľ za dodávateľa, napríklad mliekareň za farmára. `send()` ju pošle z účtu odberateľa dodávateľovi.
+
+```php
+$faktura
+    ->type(DocumentType::SelfBilled)
+    ->addItem('Mlieko', 1000, '0.45', Vat::rate(5), 'l');
+```
+
 ## Odpočítaná záloha
 
 ```php
