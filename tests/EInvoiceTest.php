@@ -205,4 +205,15 @@ final class EInvoiceTest extends TestCase
             self::assertSame([], array_values($amounts), basename($file));
         }
     }
+
+    public function testIbanChecksum(): void
+    {
+        $rules = static fn(string $iban): array => array_column(EInvoice::make()->number('1')
+            ->supplier(new Party('A', new Address(null)))->customer(new Party('B', new Address(null)))
+            ->bankTransfer($iban)->validate()->violations, 'rule');
+
+        self::assertNotContains('EISK-07', $rules('SK31 1200 0000 1987 4263 7541'));
+        self::assertNotContains('EISK-07', $rules('GB82WEST12345698765432'));
+        self::assertContains('EISK-07', $rules('SK31 1200 0000 1987 4263 7514'));
+    }
 }

@@ -81,6 +81,14 @@ final class SlovakValidator implements Validator
             'A credit transfer needs an account number (IBAN).',
         );
         $this->check(
+            $this->ibanMatches($i->payment->iban ?? ''),
+            'EISK-07',
+            'payment.iban',
+            'IBAN nemá správny kontrolný súčet, skontrolujte preklep.',
+            'The IBAN has a wrong checksum, check for a typo.',
+            Severity::Warning,
+        );
+        $this->check(
             $i->vatInEur === null || Decimal::of($i->vatInEur)->getSign() * Decimal::of($i->totals()->vatTotal)->getSign() >= 0,
             'PEPPOL-EN16931-R055',
             'vatInEur',
@@ -384,5 +392,20 @@ final class SlovakValidator implements Validator
         if (!$ok) {
             $this->found[] = new Violation($rule, $path, $sk, $en, $severity);
         }
+    }
+
+    /** ISO 13616, MOD 97-10. Accounts in another format are not checked. */
+    private function ibanMatches(string $iban): bool
+    {
+        $iban = (string) preg_replace('/\s/', '', $iban);
+        if (preg_match('/^[A-Z]{2}\d{2}[A-Z0-9]*$/D', $iban) !== 1) {
+            return true;
+        }
+        $rest = 0;
+        foreach (str_split(substr($iban, 4) . substr($iban, 0, 4)) as $char) {
+            $rest = (int) ($rest . (ctype_digit($char) ? $char : ord($char) - 55)) % 97;
+        }
+
+        return $rest === 1;
     }
 }

@@ -2,104 +2,57 @@
 
 declare(strict_types=1);
 
-use Adruvo\EInvoice\EInvoice;
-use Adruvo\EInvoice\Exception\InvalidXml;
 use Adruvo\EInvoice\Validation\OfficialValidator;
-use Adruvo\EInvoice\Validation\Severity;
-use Adruvo\EInvoice\Validation\SlovakValidator;
-use Adruvo\EInvoice\Validation\Violation;
 
 require __DIR__ . '/../vendor/autoload.php';
 
-const MAX_BYTES = 5_000_000;
-
-header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+header("Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: no-referrer');
-header('Cache-Control: no-store');
 
-$texts = [
-    'sk' => [
-        'title' => 'Kontrola eFaktúry', 'intro' => 'Vložte XML faktúry a zistíte, či spĺňa pravidlá Peppol BIS Billing 3.0 a slovenské pravidlá pre rok 2027.',
-        'file' => 'Vyberte súbor XML', 'paste' => 'Alebo vložte obsah', 'check' => 'Skontrolovať', 'example' => 'Vyskúšať na ukážke',
-        'private' => 'Faktúru neukladáme. Po kontrole sa zahodí.', 'ok' => 'Faktúra je v poriadku', 'warn' => 'Faktúra je platná, má však upozornenia',
-        'bad' => 'Faktúra má chyby', 'error' => 'Chyba', 'warning' => 'Upozornenie', 'number' => 'Číslo', 'supplier' => 'Dodávateľ', 'customer' => 'Odberateľ',
-        'total' => 'Na úhradu', 'empty' => 'Vyberte súbor alebo vložte XML.', 'big' => 'Súbor je väčší ako 5 MB.', 'unreadable' => 'Toto nie je faktúra vo formáte UBL',
-        'failed' => 'Kontrola zlyhala. Skúste to znova neskôr.', 'rules' => 'Oficiálne pravidlá Peppol', 'legal' => 'Výsledok nie je daňové poradenstvo.', 'other' => 'English',
-    ],
-    'en' => [
-        'title' => 'E-invoice check', 'intro' => 'Add the XML of an invoice to see whether it meets Peppol BIS Billing 3.0 and the Slovak rules for 2027.',
-        'file' => 'Choose an XML file', 'paste' => 'Or paste the content', 'check' => 'Check', 'example' => 'Try an example',
-        'private' => 'We do not store the invoice. It is discarded after the check.', 'ok' => 'The invoice is correct', 'warn' => 'The invoice is valid but has warnings',
-        'bad' => 'The invoice has errors', 'error' => 'Error', 'warning' => 'Warning', 'number' => 'Number', 'supplier' => 'Supplier', 'customer' => 'Customer',
-        'total' => 'Amount due', 'empty' => 'Choose a file or paste the XML.', 'big' => 'The file is larger than 5 MB.', 'unreadable' => 'This is not a UBL invoice',
-        'failed' => 'The check failed. Try again later.', 'rules' => 'Official Peppol rules', 'legal' => 'The result is not tax advice.', 'other' => 'Slovensky',
-    ],
-];
 $lang = ($_GET['lang'] ?? '') === 'en' ? 'en' : 'sk';
-$t = $texts[$lang];
+$other = $lang === 'sk' ? 'en' : 'sk';
+$t = (require __DIR__ . '/../texts.php')[$lang];
 $h = static fn(string $text): string => htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE);
+$file = static fn(string $name): string => $name . '?v=' . filemtime(__DIR__ . '/' . $name);
+$icon = static fn(string $path): string => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' . $path . '"/></svg>';
 
-$xml = '';
-$message = null;
-$found = null;
-$invoice = null;
-$payable = '';
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $upload = is_array($_FILES['file'] ?? null) ? $_FILES['file'] : [];
-    $error = $upload['error'] ?? UPLOAD_ERR_NO_FILE;
-    if (isset($_POST['example'])) {
-        $xml = (string) file_get_contents(__DIR__ . '/../example.xml');
-    } elseif ($error === UPLOAD_ERR_OK && is_string($upload['tmp_name'])) {
-        $xml = (string) file_get_contents($upload['tmp_name'], length: MAX_BYTES + 1);
-    } elseif ($error === UPLOAD_ERR_NO_FILE) {
-        $xml = is_string($_POST['xml'] ?? null) ? trim($_POST['xml']) : '';
+$field = static function (string $label, string $name, string $path, string $value, string $more = '', string $class = '') use ($h): string {
+    return sprintf(
+        '<label class="field %s"><span>%s</span><input name="%s" data-path="%s" value="%s" autocomplete="off" %s><small></small></label>',
+        $class,
+        $h($label),
+        $name,
+        $path,
+        $h($value),
+        $more,
+    );
+};
+$select = static function (string $label, string $name, string $path, array $options) use ($h): string {
+    $html = '';
+    foreach ($options as $value => $text) {
+        $html .= '<option value="' . $h((string) $value) . '">' . $h($text) . '</option>';
     }
-    $tooBig = strlen($xml) > MAX_BYTES || in_array($error, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)
-        || ($_POST === [] && $_FILES === [] && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0);
-    if ($tooBig) {
-        $message = $t['big'];
-        $xml = '';
-    } elseif ($xml === '') {
-        $message = $t['empty'];
-    } else {
-        try {
-            $own = [];
-            try {
-                $import = EInvoice::fromXml($xml);
-                $invoice = $import->invoice;
-                // The sum written in the document, even when it is wrong.
-                $payable = $import->differences['/LegalMonetaryTotal[1]/PayableAmount[1]'] ?? $invoice->totals()->payable;
-                foreach ((new SlovakValidator())->validate($invoice)->violations as $violation) {
-                    $own[$violation->rule] = $violation;
-                }
-            } catch (InvalidXml) {
-                // The official rules below also cover documents this library does not import.
-            }
-            $found = (new OfficialValidator(__DIR__ . '/../var/rules'))->validateXml($xml)->violations;
-            $official = array_map(static fn($v): string => $v->rule, $found);
-            foreach ($found as $i => $violation) {
-                $text = $own[$violation->rule] ?? $violation; // The readable text, but the official severity.
-                $found[$i] = new Violation($violation->rule, $text->path, $text->sk, $text->en, $violation->severity);
-            }
-            foreach ($own as $rule => $violation) {
-                if (str_starts_with($rule, 'EISK-') && !in_array($rule, $official, true)) {
-                    $found[] = $violation;
-                }
-            }
-            usort($found, static fn($a, $b): int => ($a->severity === Severity::Error ? 0 : 1) <=> ($b->severity === Severity::Error ? 0 : 1));
-        } catch (InvalidXml $e) {
-            $found = null;
-            $message = $t['unreadable'] . ': ' . $e->getMessage();
-        } catch (Throwable $e) {
-            error_log((string) $e);
-            $found = null;
-            $message = $t['failed'];
-        }
+
+    return sprintf('<label class="field"><span>%s</span><select name="%s" data-path="%s">%s</select><small></small></label>', $h($label), $name, $path, $html);
+};
+$party = static function (string $key, array $values) use ($field, $t): string {
+    $html = '';
+    $paths = ['street' => 'address.street', 'city' => 'address.city', 'zip' => 'address.postalCode'];
+    foreach ($values as $name => $value) {
+        $html .= $field(
+            $t[$name],
+            "{$key}[$name]",
+            $key . '.' . ($paths[$name] ?? $name),
+            $value,
+            in_array($name, ['ico', 'dic'], true) ? 'inputmode="numeric"' : '',
+            in_array($name, ['name', 'icDph', 'street'], true) ? 'wide' : '',
+        );
     }
-}
-$errors = array_filter($found ?? [], static fn($v): bool => $v->severity === Severity::Error);
-$state = $errors !== [] ? 'bad' : ($found === [] ? 'ok' : 'warn');
+
+    return $html;
+};
+$units = ['ks', 'hod', 'deň', 'mes', 'kg', 'm', 'm2', 'km', 'l', 'paušál'];
 ?>
 <!doctype html>
 <html lang="<?= $lang ?>">
@@ -108,75 +61,85 @@ $state = $errors !== [] ? 'bad' : ($found === [] ? 'ok' : 'warn');
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= $t['title'] ?> - EInvoiceSK</title>
 <meta name="description" content="<?= $h($t['intro']) ?>">
-<style>
-:root { color-scheme: light dark; --bg: #f6f7f9; --card: #fff; --text: #18212f; --soft: #5a6678; --line: #d9dee6; --main: #1652c9; --on: #fff; --ok: #14713d; --warn: #8a5300; --bad: #b3261e; }
-@media (prefers-color-scheme: dark) { :root { --bg: #10151d; --card: #19202b; --text: #e8ecf2; --soft: #a3afc0; --line: #323c4b; --main: #8db4ff; --on: #0c1a33; --ok: #6fd399; --warn: #f0b659; --bad: #ff9a91; } }
-* { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--text); font: 1rem/1.55 system-ui, sans-serif; }
-main, header, footer { max-width: 46rem; margin: 0 auto; padding: 0 1.25rem; }
-header { display: flex; justify-content: space-between; align-items: center; padding-block: 1.25rem; }
-header strong { font-size: 1.05rem; }
-a { color: var(--main); }
-h1 { font-size: clamp(1.7rem, 5vw, 2.3rem); line-height: 1.2; margin: 1.5rem 0 .5rem; }
-p { margin: 0 0 1rem; }
-.soft { color: var(--soft); font-size: .925rem; }
-form, .result { background: var(--card); border: 1px solid var(--line); border-radius: .75rem; padding: 1.25rem; margin: 1.5rem 0; }
-label { display: block; font-weight: 600; margin-bottom: .4rem; }
-input[type=file], textarea { width: 100%; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: .5rem; padding: .7rem; margin-bottom: 1.1rem; }
-textarea { font: .85rem/1.5 ui-monospace, Consolas, monospace; min-height: 8rem; resize: vertical; }
-button { font: inherit; font-weight: 600; min-height: 2.75rem; padding: .5rem 1.25rem; border-radius: .5rem; border: 1px solid var(--main); background: var(--main); color: var(--on); cursor: pointer; }
-button.plain { background: none; color: var(--main); }
-.actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-bottom: 1rem; }
-:focus-visible { outline: 3px solid var(--main); outline-offset: 2px; }
-.result h2 { margin: 0 0 1rem; font-size: 1.3rem; }
-.ok h2 { color: var(--ok); } .warn h2 { color: var(--warn); } .bad h2 { color: var(--bad); }
-dl { display: grid; grid-template-columns: max-content 1fr; gap: .25rem 1rem; margin: 0; }
-dt { color: var(--soft); } dd { margin: 0; overflow-wrap: anywhere; }
-ul { list-style: none; margin: 1.25rem 0 0; padding: 0; }
-li { border-top: 1px solid var(--line); padding: .9rem 0; overflow-wrap: anywhere; }
-li:last-child { padding-bottom: 0; }
-li b.error { color: var(--bad); } li b.warning { color: var(--warn); }
-code { font-size: .85rem; color: var(--soft); }
-footer { padding-block: 1rem 2.5rem; }
-</style>
+<link rel="canonical" href="https://efaktura.adruvo.eu/<?= $lang === 'en' ? '?lang=en' : '' ?>">
+<link rel="alternate" hreflang="sk" href="https://efaktura.adruvo.eu/">
+<link rel="alternate" hreflang="en" href="https://efaktura.adruvo.eu/?lang=en">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="<?= $file('style.css') ?>">
+<script src="<?= $file('theme.js') ?>"></script>
+<script src="<?= $file('app.js') ?>" defer></script>
 </head>
-<body>
-<header><strong>EInvoiceSK</strong><a href="?lang=<?= $lang === 'sk' ? 'en' : 'sk' ?>" lang="<?= $lang === 'sk' ? 'en' : 'sk' ?>"><?= $t['other'] ?></a></header>
+<body data-lang="<?= $lang ?>" data-failed="<?= $h($t['failed']) ?>" data-copied="<?= $t['copied'] ?>" data-big="<?= $t['big'] ?>" data-waiting="<?= $t['waiting'] ?>">
+<header>
+<span class="logo"><?= $icon('M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 14.5l2 2 4-4') ?></span>
+<div><h1><?= $t['title'] ?></h1><p><?= $t['intro'] ?></p></div>
+<nav>
+<a class="tool" href="<?= $other === 'en' ? '?lang=en' : './' ?>" hreflang="<?= $other ?>" lang="<?= $other ?>" aria-label="<?= $other === 'en' ? 'EN, English' : 'SK, slovensky' ?>"><?= strtoupper($other) ?></a>
+<button class="tool" type="button" id="theme" aria-label="<?= $t['theme'] ?>"><?= $icon('M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z') ?></button>
+</nav>
+</header>
 <main>
-<h1><?= $t['title'] ?></h1>
-<p><?= $t['intro'] ?></p>
-<?php if ($message !== null) { ?>
-<section class="result bad" role="alert"><h2><?= $h($message) ?></h2></section>
-<?php } elseif ($found !== null) { ?>
-<section class="result <?= $state ?>" role="status">
-<h2><?= $t[$state] ?></h2>
-<?php if ($invoice !== null) { ?>
-<dl>
-<dt><?= $t['number'] ?></dt><dd><?= $h($invoice->number) ?></dd>
-<dt><?= $t['supplier'] ?></dt><dd><?= $h($invoice->supplier->name) ?></dd>
-<dt><?= $t['customer'] ?></dt><dd><?= $h($invoice->customer->name) ?></dd>
-<dt><?= $t['total'] ?></dt><dd><?= $h($payable . ' ' . $invoice->currency) ?></dd>
-</dl>
-<?php } ?>
-<?php if ($found !== []) { ?>
-<ul>
-<?php foreach ($found as $item) {
-    $kind = $item->severity === Severity::Error ? 'error' : 'warning'; ?>
-<li><b class="<?= $kind ?>"><?= $t[$kind] ?>:</b> <?= $h((string) preg_replace('/^\[[^\]]+\]\s*-?\s*/', '', $item->message($lang))) ?><br><code><?= $h($item->rule . ' · ' . preg_replace('/\b(ubl|cac|cbc):|\[1\]/', '', $item->path)) ?></code></li>
-<?php } ?>
-</ul>
-<?php } ?>
-</section>
-<?php } ?>
-<form method="post" enctype="multipart/form-data" action="?lang=<?= $lang ?>">
-<label for="file"><?= $t['file'] ?></label>
-<input type="file" id="file" name="file" accept=".xml,application/xml,text/xml">
-<label for="xml"><?= $t['paste'] ?></label>
-<textarea id="xml" name="xml" spellcheck="false" placeholder="&lt;Invoice&gt;..."></textarea>
-<div class="actions"><button><?= $t['check'] ?></button><button class="plain" name="example" value="1"><?= $t['example'] ?></button></div>
-<p class="soft" style="margin:0"><?= $t['private'] ?></p>
+<section class="card">
+<div class="switch" role="group" aria-label="<?= $t['title'] ?>">
+<button type="button" data-mode="create" aria-pressed="true"><?= $t['create'] ?></button>
+<button type="button" data-mode="check" aria-pressed="false"><?= $t['check'] ?></button>
+</div>
+
+<form id="create">
+<fieldset><legend><?= $t['invoice'] ?></legend><div class="grid">
+<?= $field($t['number'], 'number', 'number', date('Y') . '0001') ?>
+<?= $field($t['reference'], 'reference', 'buyerReference', 'OBJ-42') ?>
+<?= $field($t['issue'], 'issueDate', 'issueDate', date('Y-m-d'), 'type="date"') ?>
+<?= $field($t['due'], 'dueDate', 'dueDate', date('Y-m-d', strtotime('+14 days')), 'type="date"') ?>
+</div></fieldset>
+<div class="pair">
+<fieldset><legend><?= $t['supplier'] ?></legend><div class="grid">
+<?= $party('supplier', ['name' => 'Dodávateľ s.r.o.', 'ico' => '12345678', 'dic' => '2020000004', 'icDph' => 'SK2020000004', 'street' => 'Hlavná 1', 'city' => 'Košice', 'zip' => '04001']) ?>
+</div></fieldset>
+<fieldset><legend><?= $t['customer'] ?></legend><div class="grid">
+<?= $party('customer', ['name' => 'Odberateľ a.s.', 'ico' => '87654321', 'dic' => '2020000015', 'icDph' => 'SK2020000015', 'street' => 'Dlhá 5', 'city' => 'Žilina', 'zip' => '01001']) ?>
+</div></fieldset>
+</div>
+<fieldset><legend><?= $t['lines'] ?></legend>
+<div id="lines"><div class="line">
+<?= $field($t['item'], 'lines[0][name]', 'lines.0.name', $lang === 'sk' ? 'Tvorba webu' : 'Web development', '', 'wide') ?>
+<?= $field($t['quantity'], 'lines[0][quantity]', 'lines.0.quantity', '1', 'inputmode="decimal"') ?>
+<?= $select($t['unit'], 'lines[0][unit]', 'lines.0.unit', array_combine($units, $units)) ?>
+<?= $field($t['price'], 'lines[0][price]', 'lines.0.price', '500', 'inputmode="decimal"') ?>
+<?= $select($t['vat'], 'lines[0][vat]', 'lines.0.vat', ['23' => '23 %', '19' => '19 %', '5' => '5 %', 'reverse' => $t['reverse'], 'outside' => $t['outside']]) ?>
+<button type="button" class="remove" aria-label="<?= $t['remove'] ?>" hidden><?= $icon('M6 6l12 12M18 6L6 18') ?></button>
+</div></div>
+<button type="button" class="quiet" id="add"><?= $icon('M12 5v14M5 12h14') ?><?= $t['add'] ?></button>
+</fieldset>
+<fieldset><legend><?= $t['payment'] ?></legend><div class="grid">
+<?= $field($t['iban'], 'iban', 'payment.iban', 'SK31 1200 0000 1987 4263 7541', '', 'phone-wide') ?>
+<?= $field($t['vs'], 'vs', 'payment.reference', date('Y') . '0001', 'inputmode="numeric"', 'phone-wide') ?>
+</div></fieldset>
 </form>
+
+<form id="check" hidden>
+<label class="drop"><input type="file" accept=".xml,application/xml,text/xml"><?= $icon('M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3') ?><strong><?= $t['drop'] ?></strong><span id="filename"><?= $t['choose'] ?></span></label>
+<label class="field"><span><?= $t['paste'] ?></span><textarea name="xml" rows="9" spellcheck="false" placeholder="&lt;Invoice&gt;"></textarea></label>
+<button type="button" class="quiet" id="example"><?= $t['example'] ?></button>
+</form>
+<p class="private"><?= $icon('M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3') ?><?= $t['private'] ?></p>
+</section>
+
+<section class="card result" id="result" data-state="wait">
+<div class="status" role="status"><span class="badge"><?= $icon('M5 12.5l4.5 4.5L19 7.5') ?><?= $icon('M12 6.5v7M12 17.5v.01') ?></span><h2><?= $t['checking'] ?></h2></div>
+<p class="total" hidden><span><?= $t['total'] ?></span><strong></strong></p>
+<div class="switch" role="tablist" aria-label="<?= $t['result'] ?>">
+<button type="button" role="tab" id="tab-items" aria-controls="items" aria-selected="true"><?= $t['result'] ?></button>
+<button type="button" role="tab" id="tab-xml" aria-controls="xml" aria-selected="false" tabindex="-1"><?= $t['xml'] ?></button>
+<button type="button" role="tab" id="tab-php" aria-controls="php" aria-selected="false" tabindex="-1"><?= $t['php'] ?></button>
+</div>
+<div id="items" role="tabpanel" aria-labelledby="tab-items"><p class="fine" hidden><?= $t['okText'] ?></p><ul></ul><dl></dl></div>
+<div id="xml" role="tabpanel" aria-labelledby="tab-xml" hidden><pre tabindex="0" hidden></pre><p class="empty"><?= $t['fix'] ?></p></div>
+<div id="php" role="tabpanel" aria-labelledby="tab-php" hidden><pre tabindex="0"></pre></div>
+<div class="actions"><button type="button" class="main" id="download" disabled><?= $icon('M12 4v12M7 11l5 5 5-5M5 20h14') ?><?= $t['download'] ?></button><button type="button" class="quiet" id="copy" hidden><?= $t['copy'] ?></button></div>
+</section>
 </main>
-<footer class="soft"><?= $t['rules'] ?> <?= OfficialValidator::RELEASE ?>. <?= $t['legal'] ?> <a href="https://github.com/adruvo/einvoice-sk">GitHub</a></footer>
+<a class="bar" href="#result"><span></span><strong></strong></a>
+<footer><span><?= $t['rules'] ?> <?= OfficialValidator::RELEASE ?>. <?= $t['legal'] ?></span><a href="https://github.com/adruvo/einvoice-sk"><?= $t['package'] ?></a></footer>
 </body>
 </html>
